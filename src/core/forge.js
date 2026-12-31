@@ -79,6 +79,26 @@ export function resultadoParaTexto(estagioId, resultado) {
   return { nome: item.nome, icone: item.icone, cor: item.cor || '#e8b25c', detalhe: '' };
 }
 
+// Fala curta e direta do narrador para cada etapa da Forja (1 frase por item).
+const ROTULO_FALA = {
+  raca: 'Raça', tamanho: 'Tamanho', estilo: 'Estilo', poder: 'Poder',
+  arma: 'Arma', armadura: 'Armadura', golpe: 'Golpe final'
+};
+
+export function fraseCurta(estagioId, resultado) {
+  if (!resultado) return '';
+  if (estagioId === 'raca') {
+    if (resultado.hibrido && resultado.b) {
+      return `Híbrido de ${resultado.a.nome} com ${resultado.b.nome}!`;
+    }
+    return `Raça: ${resultado.a.nome}!`;
+  }
+  const item = resultado.a;
+  if (!item) return '';
+  if (estagioId === 'poder' && item.id === 'sem') return 'Sem poder mágico!';
+  return `${ROTULO_FALA[estagioId] || ''}: ${item.nome}!`;
+}
+
 function somarMods(modsLista) {
   const total = { hp: 1, atk: 1, def: 1, vel: 1 };
   modsLista.forEach((m) => {

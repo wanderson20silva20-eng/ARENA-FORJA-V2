@@ -414,8 +414,10 @@ button {
 .vitoria-titulo {
   font-family: var(--fonte-titulo);
   font-weight: 900;
-  font-size: 30px;
-  letter-spacing: 1px;
+  font-size: 23px;
+  line-height: 1.12;
+  letter-spacing: 0.6px;
+  overflow-wrap: anywhere;
   color: var(--ouro-claro);
   text-shadow: 0 3px 0 #6b3f0c, 0 0 18px rgba(255, 200, 90, 0.7);
 }

@@ -3,7 +3,7 @@
 
 import { CATEGORIAS } from '../data/catalog.js';
 import {
-  sortearEstagio, resultadoParaTexto, montarLutador
+  sortearEstagio, resultadoParaTexto, montarLutador, fraseCurta
 } from '../core/forge.js';
 
 const LINHAS_TABELA = [
@@ -42,6 +42,8 @@ export class ForgeController {
     this.candidato = null;
     this.indice = 0;
     this.linhasGrade = [];
+    this.falaTerminou = true; // a fala atual da Forja já terminou?
+    this.falou = false;       // a voz realmente falou (true) ou só mostrou o texto (false)?
   }
 
   _mostrarEl() {
@@ -52,17 +54,22 @@ export class ForgeController {
     this.el.classList.add('oculto');
     this.sessao = null;
     this.fase = 'ocioso';
+    this.falaTerminou = true;
   }
 
-  _falar(texto) {
-    if (!texto) return;
+  _falar(texto, aoTerminar) {
+    if (!texto) {
+      if (typeof aoTerminar === 'function') aoTerminar(false);
+      return;
+    }
     if (this.falaEl) {
       this.falaEl.textContent = texto;
       this.falaEl.classList.remove('pulsar');
       void this.falaEl.offsetWidth;
       this.falaEl.classList.add('pulsar');
     }
-    if (this.cb.onFala) this.cb.onFala(texto);
+    if (this.cb.onFala) this.cb.onFala(texto, aoTerminar);
+    else if (typeof aoTerminar === 'function') aoTerminar(false);
   }
 
   iniciar(sessao, campeao) {
@@ -72,6 +79,8 @@ export class ForgeController {
     this.relogio = 0;
     this.indice = -1;
     this.candidato = null;
+    this.falaTerminou = true;
+    this.falou = false;
     this._mostrarEl();
     this.placaQuem.textContent = `@${sessao.username}`;
 
@@ -153,7 +162,11 @@ export class ForgeController {
     }
 
     if (this.fase === 'pausa') {
-      if (this.relogio >= 0.42) {
+      // Avança quando a fala termina (+ ~250ms) ou, sem voz, após uma pausa curta.
+      // O limite de segurança de 4s evita travar se o navegador não disparar onend.
+      const esperaMin = this.falou ? 0.25 : 0.8;
+      const pronto = (this.falaTerminou && this.relogio >= esperaMin) || this.relogio >= 4.2;
+      if (pronto) {
         if (this.indice + 1 >= CATEGORIAS.length) {
           this._finalizar();
         } else {
@@ -231,17 +244,18 @@ export class ForgeController {
     this._atualizarLinhaTabela(cat.id, info.nome, false);
     if (cat.id === 'golpe') this._atualizarPotencial();
 
-    // frase do narrador
-    let frase;
-    if (cat.id === 'raca' && resultado.hibrido && resultado.b) {
-      frase = `Híbrido de ${resultado.a.nome} com ${resultado.b.nome}! ${resultado.b.frase}`;
-    } else {
-      frase = resultado.a ? resultado.a.frase : '';
-    }
+    // frase curta do narrador (1 frase por item)
+    const frase = fraseCurta(cat.id, resultado);
 
     if (this.audio) this.audio.martelo();
-    this._falar(frase);
     if (this.cb.onTravar) this.cb.onTravar(cat.id, resultado);
+
+    this.falaTerminou = false;
+    this.falou = false;
+    this._falar(frase, (falou) => {
+      this.falaTerminou = true;
+      this.falou = !!falou;
+    });
 
     this.fase = 'pausa';
     this.relogio = 0;
@@ -260,6 +274,9 @@ export class ForgeController {
     if (!this.sessao || this.fase === 'ocioso' || this.fase === 'fim') return;
     const sessao = this.sessao;
     this.relogio = 0;
+    this.falaTerminou = true;
+    this.falou = false;
+    if (this.audio && typeof this.audio.pararFala === 'function') this.audio.pararFala();
     this.revelacao.classList.add('oculto');
     for (let i = 0; i < CATEGORIAS.length; i += 1) {
       const cat = CATEGORIAS[i];

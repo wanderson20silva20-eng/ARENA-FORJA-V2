@@ -105,14 +105,24 @@ function laminaReta(ctx, comp, semi, pal, edge, baseY = -14) {
   ctx.closePath();
   ctx.fillStyle = gradMetal(ctx, -semi, semi, pal);
   ctx.fill();
-  contorno(ctx, 'rgba(10,12,24,0.65)', 1.8);
+  contorno(ctx, 'rgba(8,10,22,0.95)', 2.6);
+  ctx.save();
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 1.8;
-  brilho(ctx, edge, 8);
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = 'round';
+  brilho(ctx, edge, 16);
   ctx.beginPath();
   ctx.moveTo(-semi, baseY);
   ctx.lineTo(-semi * 0.82, topo + comp * 0.12);
   ctx.lineTo(0, topo);
+  ctx.stroke();
+  ctx.restore();
+  // fio de luz central
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY - 6);
+  ctx.lineTo(0, topo + comp * 0.16);
   ctx.stroke();
   semBrilho(ctx);
   ctx.strokeStyle = 'rgba(15,20,35,0.35)';
@@ -155,16 +165,19 @@ function laminaCurva(ctx, edge) {
   ctx.closePath();
   ctx.fillStyle = g;
   ctx.fill();
-  contorno(ctx, 'rgba(10,8,24,0.7)', 1.9);
+  contorno(ctx, 'rgba(8,6,22,0.95)', 2.6);
   // fio violeta emissivo
+  ctx.save();
   ctx.strokeStyle = edge;
-  ctx.lineWidth = 2.4;
-  brilho(ctx, edge, 14);
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = 'round';
+  brilho(ctx, edge, 20);
   ctx.beginPath();
   ctx.moveTo(22, -98);
   ctx.quadraticCurveTo(28, -114, 15, -126);
   ctx.quadraticCurveTo(10, -100, 1, -70);
   ctx.stroke();
+  ctx.restore();
   // runa central
   ctx.lineWidth = 1.7;
   brilho(ctx, edge, 7);
@@ -304,26 +317,45 @@ function desenharArmaUnica(ctx, arma, poderCor) {
       break;
     }
     case 'foice': {
-      ctx.fillStyle = gradVertical(ctx, 0, 1, '#3a2b45', '#1d1428');
-      rr(ctx, -3.5, -124, 7, 148, 3);
+      // cabo comprido
+      ctx.fillStyle = gradVertical(ctx, 0, 1, '#43304f', '#1d1428');
+      rr(ctx, -4, -136, 8, 160, 3);
       ctx.fill();
-      contorno(ctx, 'rgba(10,8,16,0.6)', 1.5);
+      contorno(ctx, 'rgba(8,6,14,0.95)', 2.4);
+      ctx.fillStyle = OURO;
+      rr(ctx, -7, -14, 14, 8, 3);
+      ctx.fill();
+      // lâmina em meia-lua bem aberta
       ctx.beginPath();
-      ctx.moveTo(2, -120);
-      ctx.quadraticCurveTo(-34, -142, -64, -104);
-      ctx.quadraticCurveTo(-36, -118, -2, -98);
+      ctx.moveTo(4, -134);
+      ctx.quadraticCurveTo(-42, -162, -88, -112);
+      ctx.quadraticCurveTo(-48, -128, -2, -104);
       ctx.closePath();
-      ctx.fillStyle = gradMetal(ctx, -64, 0, { light: '#f5f0ff', base: '#c3b6e6', dark: '#5b4b8a' });
+      ctx.fillStyle = gradMetal(ctx, -88, 0, { light: '#ffffff', base: '#d5c9f5', dark: '#5b4b8a' });
       ctx.fill();
-      contorno(ctx, 'rgba(10,8,24,0.65)', 1.9);
+      contorno(ctx, 'rgba(8,6,22,0.95)', 2.8);
+      // fio emissivo
+      ctx.save();
       ctx.strokeStyle = edge;
-      ctx.lineWidth = 2.2;
-      brilho(ctx, edge, 12);
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      brilho(ctx, edge, 18);
       ctx.beginPath();
-      ctx.moveTo(2, -120);
-      ctx.quadraticCurveTo(-34, -142, -64, -104);
+      ctx.moveTo(4, -134);
+      ctx.quadraticCurveTo(-42, -162, -88, -112);
       ctx.stroke();
-      semBrilho(ctx);
+      ctx.restore();
+      // ponta afiada
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-88, -112);
+      ctx.lineTo(-102, -96);
+      ctx.lineTo(-72, -107);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = edge;
+      elipse(ctx, 4, -134, 5, 5);
+      ctx.fill();
       break;
     }
     case 'lanca': {
@@ -523,27 +555,38 @@ function desenharArmaUnica(ctx, arma, poderCor) {
       break;
     }
     case 'garras': {
-      [-11, 0, 11].forEach((dx, i) => {
-        const g = ctx.createLinearGradient(dx - 4, 0, dx + 4, 0);
-        g.addColorStop(0, '#f8fafc');
-        g.addColorStop(1, '#7c8aa0');
+      const dedos = [-19, -6.5, 6.5, 19];
+      dedos.forEach((dx, i) => {
+        const lado = dx < 0 ? -1 : 1;
+        const comp = 68 + (i === 1 || i === 2 ? 14 : 0);
+        const pontaX = dx + lado * 12;
         ctx.beginPath();
-        ctx.moveTo(dx - 3, -6);
-        ctx.quadraticCurveTo(dx * 1.6 + 6, -30, dx * 1.2 + 10 - i * 2, -46);
-        ctx.quadraticCurveTo(dx * 1.4 + 2, -28, dx + 4, -6);
+        ctx.moveTo(dx - 6, -2);
+        ctx.quadraticCurveTo(dx + lado * 16, -comp * 0.55, pontaX, -comp);
+        ctx.quadraticCurveTo(dx + lado * 2, -comp * 0.45, dx + 6, -2);
         ctx.closePath();
-        ctx.fillStyle = g;
+        ctx.fillStyle = gradMetal(ctx, dx - 6, dx + 6, { light: '#ffffff', base: '#e2e8f0', dark: '#64748b' });
         ctx.fill();
-        contorno(ctx, 'rgba(10,12,24,0.6)', 1.4);
+        contorno(ctx, 'rgba(8,10,20,0.95)', 2.4);
+        ctx.save();
         ctx.strokeStyle = edge;
-        ctx.lineWidth = 1.5;
-        brilho(ctx, edge, 7);
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        brilho(ctx, edge, 14);
         ctx.beginPath();
-        ctx.moveTo(dx + 2, -14);
-        ctx.quadraticCurveTo(dx * 1.6 + 6, -30, dx * 1.2 + 10 - i * 2, -46);
+        ctx.moveTo(dx + lado * 4, -10);
+        ctx.quadraticCurveTo(dx + lado * 16, -comp * 0.55, pontaX, -comp);
         ctx.stroke();
-        semBrilho(ctx);
+        ctx.restore();
       });
+      // base metálica na mão
+      ctx.fillStyle = gradMetal(ctx, -18, 18, ACO);
+      rr(ctx, -19, -10, 38, 17, 6);
+      ctx.fill();
+      contorno(ctx, 'rgba(8,10,20,0.95)', 2.4);
+      ctx.fillStyle = edge;
+      elipse(ctx, 0, -1, 4, 4);
+      ctx.fill();
       break;
     }
     case 'amaldicoada': {
@@ -724,73 +767,101 @@ function desenharEscudo(ctx) {
   ctx.restore();
 }
 
-function desenharArco(ctx) {
+// Arco vertical: empunhadura na origem, corda à esquerda e haste de madeira curvada.
+function desenharArco(ctx, edge = '#ffd76a') {
+  const pontaX = -52;
+  const topoY = -114;
+  const baseY = 114;
+  const haste = () => {
+    ctx.beginPath();
+    ctx.moveTo(pontaX, topoY);
+    ctx.quadraticCurveTo(62, 0, pontaX, baseY);
+  };
   ctx.save();
-  ctx.translate(-44, -84);
-  ctx.strokeStyle = '#b98048';
-  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(6, -92);
-  ctx.quadraticCurveTo(-42, -46, 6, 0);
-  ctx.stroke();
-  ctx.strokeStyle = '#7a4f28';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(6, -92);
-  ctx.quadraticCurveTo(-42, -46, 6, 0);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(6, -92);
-  ctx.lineTo(6, 0);
-  ctx.stroke();
+  // contorno escuro -> madeira -> veio claro
+  haste(); ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 17; ctx.stroke();
+  haste(); ctx.strokeStyle = '#8a5a2c'; ctx.lineWidth = 11; ctx.stroke();
+  haste(); ctx.strokeStyle = '#d9a05a'; ctx.lineWidth = 4.5; ctx.stroke();
+  // brilho emissivo
+  ctx.save();
+  ctx.shadowColor = edge; ctx.shadowBlur = 14;
+  ctx.strokeStyle = hexA(edge, 0.9); ctx.lineWidth = 2; ctx.lineCap = 'round';
+  haste(); ctx.stroke();
+  ctx.restore();
+  // corda
+  ctx.strokeStyle = 'rgba(20,12,8,0.9)'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(pontaX, topoY); ctx.lineTo(pontaX, baseY); ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = edge; ctx.shadowBlur = 10;
+  ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(pontaX, topoY); ctx.lineTo(pontaX, baseY); ctx.stroke();
+  ctx.restore();
+  // empunhadura e pontas douradas
+  ctx.fillStyle = '#5b3a1e';
+  rr(ctx, -10, -24, 24, 48, 7);
+  ctx.fill();
+  contorno(ctx, '#2a1608', 2.6);
   ctx.fillStyle = OURO;
-  elipse(ctx, 6, -92, 4, 4);
-  ctx.fill();
-  elipse(ctx, 6, 0, 4, 4);
-  ctx.fill();
+  elipse(ctx, pontaX, topoY, 7.5, 7.5); ctx.fill();
+  contorno(ctx, '#2a1608', 2);
+  elipse(ctx, pontaX, baseY, 7.5, 7.5); ctx.fill();
+  contorno(ctx, '#2a1608', 2);
+  ctx.save();
+  ctx.shadowColor = edge; ctx.shadowBlur = 12;
+  ctx.fillStyle = edge;
+  elipse(ctx, 4, 0, 5, 5); ctx.fill();
+  ctx.restore();
   ctx.restore();
 }
 
-function desenharBesta(ctx) {
+// Besta de perfil apontando para a esquerda: coronha, limbos de aço curvos e virote carregado.
+function desenharBesta(ctx, edge = '#ffd76a') {
   ctx.save();
-  ctx.translate(-44, -84);
-  ctx.rotate(-0.1);
-  ctx.fillStyle = gradVertical(ctx, -80, 10, MADEIRA, MADEIRA_ESCURA);
-  rr(ctx, -6, -70, 12, 86, 4);
-  ctx.fill();
-  contorno(ctx, 'rgba(10,8,16,0.65)', 1.8);
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 7;
   ctx.lineCap = 'round';
+  // coronha
+  ctx.fillStyle = gradVertical(ctx, -11, 11, '#8a5a2c', '#4a2f18');
+  rr(ctx, -64, -10, 112, 20, 6);
+  ctx.fill();
+  contorno(ctx, '#2a1608', 2.8);
+  // culatra
+  ctx.fillStyle = '#6b4423';
   ctx.beginPath();
-  ctx.moveTo(-46, -58);
-  ctx.quadraticCurveTo(0, -76, 46, -58);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(-46, -58);
-  ctx.lineTo(0, -44);
-  ctx.lineTo(46, -58);
-  ctx.stroke();
-  brilho(ctx, '#fff2b0', 8);
-  ctx.strokeStyle = '#f1f5f9';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(0, -64);
-  ctx.lineTo(0, -120);
-  ctx.stroke();
-  semBrilho(ctx);
-  ctx.beginPath();
-  ctx.moveTo(0, -126);
-  ctx.lineTo(7, -112);
-  ctx.lineTo(0, -116);
-  ctx.lineTo(-7, -112);
+  ctx.moveTo(46, -10); ctx.lineTo(76, -24); ctx.lineTo(76, 16); ctx.lineTo(46, 10);
   ctx.closePath();
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fill();
+  contorno(ctx, '#2a1608', 2.6);
+  // limbos de aço (verticais)
+  const limbo = () => {
+    ctx.beginPath();
+    ctx.moveTo(-50, -76);
+    ctx.quadraticCurveTo(-88, 0, -50, 76);
+  };
+  limbo(); ctx.strokeStyle = '#1b1622'; ctx.lineWidth = 16; ctx.stroke();
+  limbo(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 10; ctx.stroke();
+  limbo(); ctx.strokeStyle = '#eef2f7'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = edge; ctx.shadowBlur = 14;
+  ctx.strokeStyle = hexA(edge, 0.9); ctx.lineWidth = 2;
+  limbo(); ctx.stroke();
+  ctx.restore();
+  // corda esticada até o gatilho
+  ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(-50, -76); ctx.lineTo(-22, 0); ctx.lineTo(-50, 76); ctx.stroke();
+  // virote carregado com ponta luminosa
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(-108, -2); ctx.stroke();
+  ctx.save();
+  ctx.shadowColor = edge; ctx.shadowBlur = 18;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-130, -2); ctx.lineTo(-104, -13); ctx.lineTo(-111, -2); ctx.lineTo(-104, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // detalhe dourado na coronha
+  ctx.fillStyle = OURO;
+  rr(ctx, -6, -6, 30, 6, 3);
   ctx.fill();
   ctx.restore();
 }
@@ -940,20 +1011,30 @@ export class CharacterRenderer {
     }
 
     // Braço de trás (esquerdo) + arma de duas mãos / escudo / arco
+    const ESCALA_ARMA = 1.38; // armas ~38% maiores
     this._desenharBraco(ctx, -30, -110, -46, -82, pal, pele, armaduraId, corpo, false, -1);
     if (dupla) {
       ctx.save();
       ctx.translate(-46, -84);
       ctx.rotate(0.16);
       ctx.scale(-1, 1);
+      ctx.scale(1.32, 1.32);
       if (armasTipo === 'espadasCurvas') laminaCurva(ctx, VIOLETA);
       else if (armasTipo === 'adagas') desenharArmaUnica(ctx, { tipo: 'adagas' }, poderCor);
       else desenharArmaUnica(ctx, { tipo: 'espada' }, poderCor);
       ctx.restore();
     } else if (armasTipo === 'arco') {
-      desenharArco(ctx);
+      ctx.save();
+      ctx.translate(-50, -142);
+      ctx.scale(1.34, 1.34);
+      desenharArco(ctx, poderCor);
+      ctx.restore();
     } else if (armasTipo === 'besta') {
-      desenharBesta(ctx);
+      ctx.save();
+      ctx.translate(-40, -92);
+      ctx.scale(1.32, 1.32);
+      desenharBesta(ctx, poderCor);
+      ctx.restore();
     } else if (armasTipo === 'escudo') {
       desenharEscudo(ctx);
     }
@@ -976,8 +1057,9 @@ export class CharacterRenderer {
     ctx.save();
     ctx.translate(46, -84);
     ctx.rotate(-0.06);
+    ctx.scale(ESCALA_ARMA, ESCALA_ARMA);
     if (armasTipo === 'espadasCurvas') laminaCurva(ctx, VIOLETA);
-    else if (armasTipo === 'escudo') desenharArmaUnica(ctx, { tipo: 'espada' }, poderCor);
+    else if (armasTipo === 'escudo' || armasTipo === 'espadaDupla') desenharArmaUnica(ctx, { tipo: 'espada' }, poderCor);
     else if (armasTipo === 'arco' || armasTipo === 'besta') desenharArmaUnica(ctx, { tipo: 'punhos' }, poderCor);
     else desenharArmaUnica(ctx, fighter.arma, poderCor);
     ctx.restore();
@@ -1118,8 +1200,10 @@ export class CharacterRenderer {
     const osso = corpo === 'osso';
     const sombra = corpo === 'sombra';
     const semArmadura = armaduraId === 'semArmadura';
-    const larguraOmbro = corpo === 'parrudo' || corpo === 'bruto' ? 36 : 31;
-    const larguraCintura = 21;
+    // Largura dos ombros/torso bem diferente por raça (esguio, normal, parrudo, bruto...).
+    const LARGURAS = { esguio: 24, normal: 31, atletico: 33, parrudo: 39, bruto: 46, pedra: 44, osso: 27, esfarrapado: 29, sombra: 31 };
+    const larguraOmbro = LARGURAS[corpo] || 31;
+    const larguraCintura = (corpo === 'bruto' || corpo === 'pedra') ? 25 : (corpo === 'parrudo' ? 23 : (corpo === 'esguio' ? 16 : 21));
 
     // formato do tronco
     const forma = () => {
@@ -1327,7 +1411,7 @@ export class CharacterRenderer {
           ctx.stroke();
         });
       } else {
-        const raio = corpo === 'parrudo' || corpo === 'bruto' ? 16 : 14;
+        const raio = corpo === 'bruto' || corpo === 'pedra' ? 19 : (corpo === 'parrudo' ? 17 : (corpo === 'esguio' ? 11 : 14));
         ombreira(-1, raio, armaduraId === 'runas' || armaduraId === 'mitica' ? (ox, oy) => {
           ctx.fillStyle = armaduraId === 'mitica' ? '#7df3ff' : '#c084fc';
           brilho(ctx, '#c084fc', 8);
@@ -2107,6 +2191,69 @@ export class CharacterRenderer {
       ctx.drawImage(this.tmp, 0, 0, this.tmp.width, this.tmp.height, dx, dy, w, h);
     } else {
       ctx.drawImage(spr, dx, dy, w, h);
+    }
+    if (opts.expressao && opts.expressao !== 'normal' && silhouette < 0.55 && opts.pose !== 'dead') {
+      this._desenharExpressao(ctx, fighter, s, opts.expressao, t, opts.corOlhar || cor, respira);
+    }
+    ctx.restore();
+  }
+
+  // Expressões faciais do combate: sobrancelhas fechadas de raiva, olhos brilhando na cor
+  // do poder e boca aberta no momento do ataque. Desenhado por cima do sprite (coords locais).
+  _desenharExpressao(ctx, fighter, s, expressao, t, corOlhar, respira) {
+    const cfg = (fighter.raca1 && fighter.raca1.visual) || {};
+    if (cfg.corpo === 'slime') return;
+    const cor = corOlhar || '#ffd76a';
+    const y0 = respira || 0;
+    const olhosY = -167 * s + y0;
+    ctx.save();
+    // brilho dos olhos na cor do poder
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    [-19, 19].forEach((dx) => {
+      const x = dx * s;
+      const g = ctx.createRadialGradient(x, olhosY, 0.5, x, olhosY, 17 * s);
+      g.addColorStop(0, hexA(cor, 0.95));
+      g.addColorStop(0.45, hexA(cor, 0.55));
+      g.addColorStop(1, hexA(cor, 0));
+      ctx.fillStyle = g;
+      elipse(ctx, x, olhosY, 17 * s, 15 * s);
+      ctx.fill();
+    });
+    ctx.restore();
+    // íris acesa
+    [-19, 19].forEach((dx) => {
+      ctx.fillStyle = cor;
+      elipse(ctx, dx * s, olhosY + 1 * s, 6.5 * s, 8.5 * s);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      elipse(ctx, (dx - 3) * s, olhosY - 4 * s, 2.4 * s, 2.8 * s);
+      ctx.fill();
+    });
+    // sobrancelhas fechadas de raiva (bem inclinadas e grossas)
+    if (!cfg.mascara && cfg.corpo !== 'osso' && cfg.corpo !== 'sombra') {
+      ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+      ctx.lineWidth = 5.6 * s;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-33 * s, -195 * s + y0);
+      ctx.lineTo(-8 * s, -179 * s + y0);
+      ctx.moveTo(33 * s, -195 * s + y0);
+      ctx.lineTo(8 * s, -179 * s + y0);
+      ctx.stroke();
+    }
+    // boca aberta ao atacar
+    if (expressao === 'ataque' && !cfg.mascara) {
+      const abre = 1 + Math.sin(t * 34) * 0.18;
+      ctx.fillStyle = '#3a1218';
+      elipse(ctx, 0, -141 * s + y0, 12.5 * s, 10.5 * s * abre);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+      ctx.lineWidth = 2.4 * s;
+      ctx.stroke();
+      ctx.fillStyle = '#fff8e6';
+      rr(ctx, -9 * s, -149 * s + y0, 18 * s, 4.2 * s, 2 * s);
+      ctx.fill();
     }
     ctx.restore();
   }

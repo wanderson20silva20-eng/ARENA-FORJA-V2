@@ -1,6 +1,12 @@
 // Combate automático (~12 a 18 segundos): golpes, críticos, esquivas, energia ESPECIAL e golpes finais.
 
 const ESPECIAL_MAX = 50;
+// Armas que atacam à distância (disparam projétil). As demais são corpo a corpo.
+const ARMAS_DISTANCIA = { arco: true, besta: true, cajado: true, grimorio: true };
+
+export function armaDistancia(lutador) {
+  return !!(lutador && lutador.arma && ARMAS_DISTANCIA[lutador.arma.tipo]);
+}
 
 function aleatorio(min, max) {
   return min + Math.random() * (max - min);
@@ -46,7 +52,9 @@ export class Combate {
       golpe: lutador.golpe,
       atk: lutador.atk,
       def: lutador.def,
-      vel: lutador.vel
+      vel: lutador.vel,
+      armaTipo: lutador.arma ? lutador.arma.tipo : 'punhos',
+      distancia: armaDistancia(lutador)
     };
   }
 
@@ -124,7 +132,8 @@ export class Combate {
       return;
     }
 
-    this.onEvento({ tipo: 'ataqueInicio', side, alvo });
+    // distancia=true: projétil; false: dash corpo a corpo até encostar no alvo.
+    this.onEvento({ tipo: 'ataqueInicio', side, alvo, distancia: atacante.distancia, armaTipo: atacante.armaTipo });
     this.proximoAtaque[side] = this.tempo + 99;
     this._agendar(this.tempo + 0.3, { tipo: 'normal', side, alvo });
   }

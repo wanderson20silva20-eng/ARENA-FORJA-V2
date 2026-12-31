@@ -10,6 +10,7 @@ class MotorAudio {
     this.ultimaFala = 0;
     this.voz = null;
     this.vozCarregada = false;
+    this.protegida = false; // fala da Forja em andamento: nunca é cancelada por outra fala
   }
 
   // Cria/retoma o contexto apenas após interação do usuário.
@@ -150,12 +151,29 @@ class MotorAudio {
     } catch (e) { this.voz = null; }
   }
 
-  falar(texto) {
-    if (!this.vozOn || !texto) return;
+  // fala(texto, { aoTerminar, timeoutMs, protegida })
+  // - protegida: usada na Forja; não chama cancel() e não pode ser interrompida.
+  // - aoTerminar(falou): chamada no onend/onerror ou no timeout de segurança.
+  falar(texto, opcoes = {}) {
+    const { aoTerminar = null, timeoutMs = 0, protegida = false } = opcoes || {};
+    let finalizado = false;
+    let relogio = 0;
+    const terminar = (falou) => {
+      if (finalizado) return;
+      finalizado = true;
+      if (relogio) clearTimeout(relogio);
+      if (protegida) this.protegida = false;
+      if (typeof aoTerminar === 'function') {
+        try { aoTerminar(falou); } catch (e) { /* silencioso */ }
+      }
+    };
+    if (!this.vozOn || !texto) { terminar(false); return; }
     try {
-      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
+      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) { terminar(false); return; }
+      // Fala da Forja em andamento: outra fala não pode cortá-la.
+      if (this.protegida) { terminar(false); return; }
       const agora = Date.now();
-      if (agora - this.ultimaFala < 900) return;
+      if (!protegida && agora - this.ultimaFala < 900) { terminar(false); return; }
       this.ultimaFala = agora;
       this._carregarVoz();
       const u = new window.SpeechSynthesisUtterance(String(texto));
@@ -164,12 +182,25 @@ class MotorAudio {
       u.pitch = 0.92;
       u.volume = 0.9;
       if (this.voz) u.voice = this.voz;
-      window.speechSynthesis.cancel();
+      const acabar = () => terminar(true);
+      u.onend = acabar;
+      u.onerror = acabar;
+      if (protegida) {
+        this.protegida = true;
+      } else {
+        window.speechSynthesis.cancel();
+      }
       window.speechSynthesis.speak(u);
-    } catch (e) { /* silencioso */ }
+      if (timeoutMs > 0) {
+        relogio = setTimeout(() => terminar(true), timeoutMs);
+      }
+    } catch (e) {
+      terminar(false);
+    }
   }
 
   pararFala() {
+    this.protegida = false;
     try {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     } catch (e) { /* silencioso */ }

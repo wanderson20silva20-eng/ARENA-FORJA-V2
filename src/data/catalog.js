@@ -41,13 +41,13 @@ export const RACA_VALQUIRIA = {
 };
 
 export const TAMANHOS = [
-  { id: 'minusculo', nome: 'Minúsculo', icone: '🐜', cor: '#cbd5e1', px: 90, mods: { hp: 0.72, atk: 0.85, def: 0.8, vel: 1.3 }, frase: 'Minúsculo: do tamanho de um susto, e igualmente perigoso.' },
-  { id: 'pequeno', nome: 'Pequeno', icone: '🐭', cor: '#cbd5e1', px: 114, mods: { hp: 0.82, atk: 0.9, def: 0.86, vel: 1.2 }, frase: 'Pequeno: cabe no bolso e ainda dá trabalho.' },
-  { id: 'baixo', nome: 'Baixo', icone: '🐰', cor: '#cbd5e1', px: 138, mods: { hp: 0.92, atk: 0.96, def: 0.95, vel: 1.1 }, frase: 'Baixo: a vista é curta, mas o golpe é alto.' },
+  { id: 'minusculo', nome: 'Minúsculo', icone: '🐜', cor: '#cbd5e1', px: 80, mods: { hp: 0.72, atk: 0.85, def: 0.8, vel: 1.3 }, frase: 'Minúsculo: do tamanho de um susto, e igualmente perigoso.' },
+  { id: 'pequeno', nome: 'Pequeno', icone: '🐭', cor: '#cbd5e1', px: 104, mods: { hp: 0.82, atk: 0.9, def: 0.86, vel: 1.2 }, frase: 'Pequeno: cabe no bolso e ainda dá trabalho.' },
+  { id: 'baixo', nome: 'Baixo', icone: '🐰', cor: '#cbd5e1', px: 132, mods: { hp: 0.92, atk: 0.96, def: 0.95, vel: 1.1 }, frase: 'Baixo: a vista é curta, mas o golpe é alto.' },
   { id: 'medio', nome: 'Médio', icone: '🧍', cor: '#cbd5e1', px: 160, mods: { hp: 1.0, atk: 1.0, def: 1.0, vel: 1.0 }, frase: 'Médio: tamanho padrão de fábrica. Nunca decepciona.' },
-  { id: 'alto', nome: 'Alto', icone: '🧍‍♂️', cor: '#cbd5e1', px: 186, mods: { hp: 1.1, atk: 1.08, def: 1.05, vel: 0.95 }, frase: 'Alto: dá para ver a arena inteira. E o medo no olhar do rival.' },
-  { id: 'gigante', nome: 'Gigante', icone: '🗿', cor: '#cbd5e1', px: 228, mods: { hp: 1.3, atk: 1.2, def: 1.15, vel: 0.82 }, frase: 'Gigante: cuidado com o teto. E com as canelas.' },
-  { id: 'colossal', nome: 'Colossal', icone: '🌋', cor: '#cbd5e1', px: 266, mods: { hp: 1.55, atk: 1.35, def: 1.3, vel: 0.68 }, frase: 'Colossal: a plateia tá em cima da arquibancada por um motivo.' }
+  { id: 'alto', nome: 'Alto', icone: '🧍‍♂️', cor: '#cbd5e1', px: 200, mods: { hp: 1.1, atk: 1.08, def: 1.05, vel: 0.95 }, frase: 'Alto: dá para ver a arena inteira. E o medo no olhar do rival.' },
+  { id: 'gigante', nome: 'Gigante', icone: '🗿', cor: '#cbd5e1', px: 256, mods: { hp: 1.3, atk: 1.2, def: 1.15, vel: 0.82 }, frase: 'Gigante: cuidado com o teto. E com as canelas.' },
+  { id: 'colossal', nome: 'Colossal', icone: '🌋', cor: '#cbd5e1', px: 318, mods: { hp: 1.55, atk: 1.35, def: 1.3, vel: 0.68 }, frase: 'Colossal: a plateia tá em cima da arquibancada por um motivo.' }
 ];
 
 export const ESTILOS = [

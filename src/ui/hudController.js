@@ -27,6 +27,7 @@ export class HudController {
     this.filaRef = null;
     this.filaIndice = 0;
     this.timerFila = 0;
+    this.intervaloFila = 3.5; // segundos por jogador no cartão flutuante
     this.ultimoEstado = '';
     this._montarCards();
   }
@@ -160,6 +161,7 @@ export class HudController {
     if (!this.filaRef) return;
     const itens = this.filaRef.todos();
     const total = itens.length;
+    if (this.filaIndice >= total) this.filaIndice = 0;
 
     // Faixa inferior
     const proximos = itens.slice(0, 5);
@@ -235,11 +237,15 @@ export class HudController {
       if (this.timerNarracao <= 0 && this.narracaoEl) this.narracaoEl.classList.add('oculto');
     }
     if (this.visivel && this.filaRef) {
-      this.timerFila += dt;
-      if (this.timerFila >= 3.2) {
-        this.timerFila = 0;
-        this.filaIndice += 1;
-        this._desenharFilaFlutuante(this.filaRef.todos());
+      const itens = this.filaRef.todos();
+      if (itens.length > 1) {
+        this.timerFila += dt;
+        if (this.timerFila >= this.intervaloFila) {
+          this.timerFila = 0;
+          // Ordem crescente e natural: 1º -> 2º -> 3º -> ... -> 1º
+          this.filaIndice = (this.filaIndice + 1) % itens.length;
+          this._desenharFilaFlutuante(itens);
+        }
       }
     }
   }

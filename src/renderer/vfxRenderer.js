@@ -30,6 +30,12 @@ export class VfxRenderer {
     this.textos = [];
   }
 
+  // Remove só os números flutuantes (dano/cura), mantendo partículas e efeitos.
+  limparTextos() {
+    this.textos = [];
+    this.efeitos = this.efeitos.filter((e) => e.tipo !== 'textoRosa');
+  }
+
   _add(efeito) {
     this.contador += 1;
     efeito.uid = this.contador;
@@ -44,7 +50,27 @@ export class VfxRenderer {
 
   atualizar(dt) {
     this.tempo += dt;
-    this.efeitos.forEach((e) => { e.t += dt; });
+    this.efeitos.forEach((e) => {
+      e.t += dt;
+      // Fênix: rastro de brasas ao longo do voo.
+      if (e.tipo === 'fenix') {
+        e._brasas = (e._brasas || 0) + dt;
+        while (e._brasas >= 0.028) {
+          e._brasas -= 0.028;
+          const pt = this._pontoFenix(e, Math.min(1, e.t / e.dur));
+          this._particula({
+            x: pt.x - e.dir * (20 + Math.random() * 130),
+            y: pt.y + (Math.random() - 0.5) * 66,
+            vx: -e.dir * (30 + Math.random() * 110) + (Math.random() - 0.5) * 40,
+            vy: -30 - Math.random() * 90,
+            cor: Math.random() < 0.5 ? '#ffd76a' : '#ff7a2e',
+            r: 1.6 + Math.random() * 3.4,
+            dur: 0.5 + Math.random() * 0.6,
+            grav: -70
+          });
+        }
+      }
+    });
     this.efeitos = this.efeitos.filter((e) => e.t < e.dur);
     this.particulas.forEach((p) => {
       p.t += dt;
@@ -383,14 +409,20 @@ export class VfxRenderer {
     ctx.restore();
   }
 
-  _fenix(ctx, e, p) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+  _pontoFenix(e, p) {
     const dir = e.dir;
     const inicioX = e.origem.x - dir * 190;
     const fimX = e.alvo.x + dir * 170;
     const x = inicioX + (fimX - inicioX) * easeOut(Math.min(1, p * 1.15));
     const y = 470 + Math.sin(p * Math.PI * 2) * 46;
+    return { x, y };
+  }
+
+  _fenix(ctx, e, p) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const dir = e.dir;
+    const { x, y } = this._pontoFenix(e, p);
     const alfa = p < 0.12 ? p / 0.12 : (p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1);
     const bater = Math.sin(p * Math.PI * 8) * 0.35;
 
@@ -409,7 +441,7 @@ export class VfxRenderer {
     ctx.fill();
 
     ctx.translate(x, y);
-    ctx.scale(dir, 1);
+    ctx.scale(dir * 1.24, 1.24);
     ctx.globalAlpha = alfa;
     ctx.shadowColor = '#ff8a2e';
     ctx.shadowBlur = 30;

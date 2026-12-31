@@ -2,7 +2,7 @@
 // câmera, resize/DPR e ligação entre lógica, render e interface.
 
 import { criarValquiria, sortearNomeBot } from './data/presets.js';
-import { frase } from './data/narration.js';
+import { frase, fraseVitoria } from './data/narration.js';
 import {
   carregarEstado, estado, salvarConfig, registrarVitoria, registrarHistorico,
   topRanking, resetarRanking
@@ -47,10 +47,27 @@ const vfx = new VfxRenderer();
 const hud = new HudController();
 const fila = new Fila();
 
+const ARMAS_DISTANCIA = { arco: true, besta: true, cajado: true, grimorio: true };
+function armaDistancia(f) {
+  return !!(f && f.arma && ARMAS_DISTANCIA[f.arma.tipo]);
+}
+function corPoder(f) {
+  if (f && f.poder && f.poder.id !== 'sem' && f.poder.cor) return f.poder.cor;
+  if (f && f.raca1 && f.raca1.visual && f.raca1.visual.aura) return f.raca1.visual.aura;
+  return '#ffb454';
+}
+function hexA(hex, a) {
+  const h = String(hex || '#fff').replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  if (Number.isNaN(n)) return `rgba(255,255,255,${a})`;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 function criarAtor(x, y, dir) {
   return {
     x, y, dir, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0, flash: 0,
-    pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0
+    pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0,
+    dash: null, ataque: 0
   };
 }
 
@@ -67,12 +84,17 @@ const jogo = {
   vencedor: null,
   perdedor: null,
   cam: { zoom: 1, panX: 0, panY: 0, shake: 0, alvoZoom: 1, alvoPanX: 0, alvoPanY: 0 },
+  projeteis: [],
   atores: { campeao: criarAtor(150, CHAO_BATALHA, 1), desafiante: criarAtor(390, CHAO_BATALHA, -1) }
 };
 
 function alturaDoLado(side) {
   const f = side === 'campeao' ? jogo.campeao : jogo.desafiante;
   return (f && f.tamanho && f.tamanho.px) || 160;
+}
+// Na Forja, desafiantes grandes ficam um pouco mais para dentro para não cortar na borda.
+function posicaoForjaDesafiante(px) {
+  return 456 - Math.max(0, (px || 160) - 160) * 0.42;
 }
 function posAtor(side) {
   const a = jogo.atores[side];
@@ -95,6 +117,7 @@ const forja = new ForgeController({
       jogo.desafiante = montarLutador(jogo.sessao, { estagioId, candidato });
       const travados = Object.keys(jogo.sessao.bloqueados).length;
       const a = jogo.atores.desafiante;
+      a.x = posicaoForjaDesafiante(alturaDoLado('desafiante'));
       a.silhouetteAlvo = Math.max(0, 0.88 * (1 - travados / 7));
       a.flash = 0.3;
     },
@@ -103,6 +126,7 @@ const forja = new ForgeController({
       jogo.desafiante = montarLutador(jogo.sessao);
       const travados = Object.keys(jogo.sessao.bloqueados).length;
       const a = jogo.atores.desafiante;
+      a.x = posicaoForjaDesafiante(alturaDoLado('desafiante'));
       a.silhouetteAlvo = Math.max(0, 0.88 * (1 - travados / 7));
       a.flash = 0.95;
       a.lungeAlvo = -10;
@@ -111,7 +135,10 @@ const forja = new ForgeController({
       vfx.corte(270, 540, -0.3, '#ffe9a8', 0.85);
       vfx.impacto(270, 548, '#fff2b0', 0.7);
     },
-    onFala: (texto) => { audio.falar(texto); },
+    // A fala da Forja é protegida: não é cortada e a etapa só avança quando ela termina.
+    onFala: (texto, aoTerminar) => {
+      audio.falar(texto, { protegida: true, timeoutMs: 4000, aoTerminar });
+    },
     onCompleto: (sessao, lutador) => {
       jogo.desafiante = lutador;
       jogo.atores.desafiante.silhouetteAlvo = 0;
@@ -158,6 +185,7 @@ function iniciarForja() {
   jogo.vencedor = null;
   jogo.perdedor = null;
   jogo.hitstop = 0;
+  jogo.projeteis = [];
   vfx.limpar();
   arena.definirModo('forja');
   hud.ocultar();
@@ -176,11 +204,11 @@ function iniciarForja() {
 
   Object.assign(jogo.atores.campeao, {
     x: 90, y: CHAO_FORJA, dir: 1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0
+    flash: 0, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0
   });
   Object.assign(jogo.atores.desafiante, {
     x: 456, y: CHAO_FORJA, dir: -1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0, pose: 'idle', jump: 0, silhouette: 0.95, silhouetteAlvo: 0.95
+    flash: 0, pose: 'idle', jump: 0, silhouette: 0.95, silhouetteAlvo: 0.95, dash: null, ataque: 0
   });
   document.getElementById('hud').classList.remove('vitoria-on');
   forja.iniciar(jogo.sessao, jogo.campeao);
@@ -190,8 +218,11 @@ function iniciarIntroVS() {
   jogo.fase = 'INTRO_VS';
   jogo.tempoFase = 0;
   vfx.limpar();
+  jogo.projeteis = [];
   jogo.hitstop = 0;
   forja.esconder();
+  audio.pararFala();
+  audio.ultimaFala = 0;
   arena.definirModo('batalha');
   hud.mostrar();
   hud.definirLutadores(jogo.campeao, jogo.desafiante);
@@ -199,11 +230,11 @@ function iniciarIntroVS() {
 
   Object.assign(jogo.atores.campeao, {
     x: 150, y: CHAO_BATALHA, dir: 1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0.35, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0
+    flash: 0.35, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0
   });
   Object.assign(jogo.atores.desafiante, {
     x: 390, y: CHAO_BATALHA, dir: -1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0.5, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0
+    flash: 0.5, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0
   });
 
   mostrarVS(true);
@@ -211,7 +242,7 @@ function iniciarIntroVS() {
   vfx.especial('relampago', posAtor('campeao'), posAtor('desafiante'), '#fff2b0');
   vfx.faiscas(390, 520, '#ffd76a', 22, 1.1);
 
-  const f = frase('vs');
+  const f = `No canto azul, @${jogo.campeao.username}! No canto vermelho, @${jogo.desafiante.username}! Quem leva o trono?`;
   hud.narrar(`⚔️ ${f}`, 3000);
   audio.falar(f);
   audio.torcida(1);
@@ -223,11 +254,21 @@ function iniciarBatalha() {
   jogo.tempoFase = 0;
   mostrarVS(false);
   vfx.limpar();
+  jogo.projeteis = [];
+  jogo.hitstop = 0;
   jogo.cam.alvoZoom = 1;
   jogo.cam.alvoPanX = 0;
   jogo.cam.alvoPanY = 0;
-  jogo.atores.campeao.pose = 'idle';
-  jogo.atores.desafiante.pose = 'idle';
+  ['campeao', 'desafiante'].forEach((s) => {
+    const a = jogo.atores[s];
+    a.pose = 'idle';
+    a.dash = null;
+    a.ataque = 0;
+    a.lunge = 0;
+    a.lungeAlvo = 0;
+    a.tilt = 0;
+    a.tiltAlvo = 0;
+  });
   document.getElementById('hud').classList.remove('vitoria-on');
   jogo.combate = new Combate(jogo.campeao, jogo.desafiante, aoEventoCombate);
   jogo.combate.iniciar();
@@ -254,17 +295,45 @@ function aoEventoCombate(ev) {
   switch (ev.tipo) {
     case 'ataqueInicio': {
       if (!atacante || !alvo) break;
-      atacante.lungeAlvo = alvo.x > atacante.x ? 34 : -34;
-      atacante.tiltAlvo = alvo.x > atacante.x ? 0.08 : -0.08;
-      if (Math.random() < 0.7) audio.corte();
+      const f = ev.side === 'campeao' ? jogo.campeao : jogo.desafiante;
+      const dir = alvo.x > atacante.x ? 1 : -1;
+      atacante.ataque = 0.5;
+      if (ev.distancia || armaDistancia(f)) {
+        // À distância: recua um pouco para preparar o tiro e dispara o projétil.
+        atacante.lungeAlvo = -dir * 18;
+        atacante.tiltAlvo = -dir * 0.1;
+        const h = alturaDoLado(ev.side);
+        jogo.projeteis.push({
+          side: ev.side, alvo: ev.alvo, armaTipo: ev.armaTipo || f.arma.tipo, cor: corPoder(f), dir,
+          x: atacante.x + dir * Math.max(16, h * 0.16), y: atacante.y - h * 0.52,
+          t: 0, dur: 0.3
+        });
+        audio.corte();
+      } else {
+        // Corpo a corpo: dash rápido até encostar na frente do oponente.
+        const hA = alturaDoLado(ev.side);
+        const hD = alturaDoLado(ev.alvo);
+        const gap = Math.abs(alvo.x - atacante.x);
+        const encosto = 26 + (hA + hD) * 0.12;
+        const dist = Math.max(18, gap - encosto);
+        atacante.lungeAlvo = 0;
+        atacante.dash = { dir, dist, t: 0, dur: 0.3, retorno: 0.36, volta: false };
+        audio.corte();
+      }
       break;
     }
     case 'esquiva': {
+      // O atacante corpo a corpo recua; o projétil à distância se perde no ar.
+      if (atacante && atacante.dash) {
+        atacante.dash.volta = true;
+        atacante.dash.t = 0;
+      }
+      jogo.projeteis = jogo.projeteis.filter((p) => p.side !== ev.side);
       if (!alvo) break;
       const dir = alvo.x > (atacante ? atacante.x : 270) ? 1 : -1;
-      alvo.lungeAlvo = -dir * 28;
+      if (!alvo.dash) alvo.lungeAlvo = -dir * 28;
       alvo.tiltAlvo = -dir * 0.12;
-      vfx.numero(alvo.x, alvo.y - alturaDoLado(ev.alvo) - 16, 'Esquiva!', '#baf2ff', 26);
+      vfx.numero(alvo.x + (alvo.lunge || 0), alvo.y - alturaDoLado(ev.alvo) - 16, 'Esquiva!', '#baf2ff', 26);
       hud.atualizarEstado(estadoCombate());
       break;
     }
@@ -292,7 +361,8 @@ function aoEventoCombate(ev) {
       const golpe = ev.golpe || { id: 'explosao', cor: '#ffb454', nome: 'Especial', icone: '💥' };
       vfx.especial(golpe.id, orig, dest, golpe.cor);
       audio.especial();
-      if (c && al) c.lungeAlvo = al.x > c.x ? 30 : -30;
+      if (c) c.ataque = 0.9;
+      if (c && al && !c.dash) c.lungeAlvo = al.x > c.x ? 30 : -30;
       jogo.cam.shake = Math.max(jogo.cam.shake, 7);
       arena.incentivar(0.5);
       hud.narrar(`${golpe.icone} ${golpe.nome}!`, 2200);
@@ -314,31 +384,59 @@ function visualGolpe(ev) {
   const atacante = jogo.atores[ev.side];
   const alvo = jogo.atores[ev.alvo];
   if (!atacante || !alvo) return;
+  const fAtac = ev.side === 'campeao' ? jogo.campeao : jogo.desafiante;
+  const distancia = armaDistancia(fAtac);
   const h = alturaDoLado(ev.alvo);
   const dir = alvo.x >= atacante.x ? 1 : -1;
-  const cx = alvo.x - dir * 10;
+  const cx = alvo.x + (alvo.lunge || 0) - dir * 10;
   const cy = alvo.y - h * (0.45 + Math.random() * 0.15);
   const cor = ev.critico ? '#ffd23f' : '#fff2b0';
   const ang = (dir > 0 ? -0.35 : Math.PI + 0.35) + (Math.random() - 0.5) * 1.1;
 
+  // flash branco + knockback no alvo
   alvo.flash = 1;
-  alvo.tiltAlvo = dir * (ev.critico ? 0.24 : 0.15);
-  alvo.lungeAlvo = dir * (ev.critico ? 20 : 12);
-  atacante.lungeAlvo = dir * 22;
-  atacante.tiltAlvo = dir * 0.09;
+  alvo.ataque = 0;
+  alvo.tiltAlvo = dir * (ev.critico ? 0.26 : 0.16);
+  if (!alvo.dash) alvo.lungeAlvo = dir * (ev.critico ? 30 : 20);
 
-  vfx.corte(cx, cy, ang, cor, ev.critico ? 1.3 : 1);
-  vfx.impacto(cx, cy, cor, ev.critico ? 1.3 : 0.9);
-  vfx.numero(alvo.x + dir * 8, alvo.y - h - 18, `-${ev.dano}`, ev.critico ? '#ffd23f' : '#ffffff', ev.critico ? 46 : 34);
-
-  if (ev.critico) {
-    audio.critico();
-    jogo.cam.shake = Math.max(jogo.cam.shake, 9);
-    jogo.hitstop = Math.max(jogo.hitstop, 0.055);
-  } else {
-    audio.impacto();
-    jogo.cam.shake = Math.max(jogo.cam.shake, 4);
+  // Corpo a corpo: chegou ao contato, agora recua de volta ao pedestal.
+  if (atacante.dash) {
+    atacante.dash.volta = true;
+    atacante.dash.t = 0;
+    atacante.lungeAlvo = 0;
+  } else if (!distancia) {
+    atacante.lungeAlvo = dir * 18;
   }
+  atacante.tiltAlvo = dir * 0.1;
+
+  if (distancia) {
+    // Impacto do projétil no corpo do oponente (sem arco de corte).
+    vfx.impacto(cx, cy, cor, ev.critico ? 1.3 : 1);
+    if (ev.critico) {
+      audio.critico();
+      jogo.cam.shake = Math.max(jogo.cam.shake, 9);
+      jogo.hitstop = Math.max(jogo.hitstop, 0.05);
+    } else {
+      audio.impacto();
+      jogo.cam.shake = Math.max(jogo.cam.shake, 4);
+    }
+  } else {
+    // Arco de corte (slash smear) + faíscas + hitstop de 45–60ms.
+    vfx.corte(cx, cy, ang, cor, ev.critico ? 1.45 : 1.15);
+    vfx.corte(cx - dir * 6, cy + 8, ang + (dir > 0 ? 0.55 : -0.55), '#ffffff', ev.critico ? 0.95 : 0.7);
+    vfx.impacto(cx, cy, cor, ev.critico ? 1.3 : 0.9);
+    vfx.faiscas(cx, cy, cor, ev.critico ? 18 : 10, ev.critico ? 1.2 : 0.9);
+    jogo.hitstop = Math.max(jogo.hitstop, ev.critico ? 0.06 : 0.045);
+    if (ev.critico) {
+      audio.critico();
+      jogo.cam.shake = Math.max(jogo.cam.shake, 10);
+    } else {
+      audio.impacto();
+      jogo.cam.shake = Math.max(jogo.cam.shake, 5);
+    }
+  }
+
+  vfx.numero(alvo.x + (alvo.lunge || 0) + dir * 8, alvo.y - h - 18, `-${ev.dano}`, ev.critico ? '#ffd23f' : '#ffffff', ev.critico ? 46 : 34);
   arena.incentivar(ev.critico ? 0.55 : 0.28);
   hud.atualizarEstado(estadoCombate());
   if (ev.extra) return;
@@ -391,14 +489,26 @@ function iniciarVitoria() {
   const perd = jogo.perdedor;
   const av = jogo.atores[venc];
   const ap = jogo.atores[perd];
+  // Limpa números de dano flutuantes, projéteis e dashes: nada sobra sobre o corpo caído.
+  vfx.limparTextos();
+  jogo.projeteis = [];
+  ['campeao', 'desafiante'].forEach((s) => {
+    const a = jogo.atores[s];
+    a.dash = null;
+    a.ataque = 0;
+    a.lunge = 0;
+    a.lungeAlvo = 0;
+  });
   av.pose = 'celebrar';
   av.tiltAlvo = 0;
+  av.tilt = 0;
   ap.pose = 'morta';
   ap.tiltAlvo = 0;
   ap.tilt = 0;
 
   const campeaoGanhou = venc === 'campeao';
   const nomeVenc = campeaoGanhou ? jogo.campeao : jogo.desafiante;
+  const nomePerd = campeaoGanhou ? jogo.desafiante : jogo.campeao;
   jogo.cam.alvoZoom = 1.08;
   jogo.cam.alvoPanX = venc === 'campeao' ? 90 : -90;
   jogo.cam.alvoPanY = -30;
@@ -409,18 +519,23 @@ function iniciarVitoria() {
   audio.vitoria();
   arena.incentivar(1.4);
 
-  const textoNarr = frase(campeaoGanhou ? 'vitoriaCampeao' : 'vitoriaDesafiante');
+  // Narração 100% dinâmica: usa o @username e a raça do campeão atual.
+  audio.pararFala();
+  audio.ultimaFala = 0;
+  const textoNarr = fraseVitoria(nomeVenc, nomePerd, campeaoGanhou);
   hud.narrar(textoNarr, 3900);
   audio.falar(textoNarr);
 
   const el = document.getElementById('vitoria');
-  document.getElementById('vitoriaTitulo').textContent = campeaoGanhou ? '👑 CAMPEÃ VENCE!' : '👑 DESAFIANTE VENCE!';
-  document.getElementById('vitoriaNome').textContent = `@${nomeVenc.username}`;
+  document.getElementById('vitoriaTitulo').textContent = `👑 @${nomeVenc.username} VENCE!`;
+  document.getElementById('vitoriaNome').textContent = campeaoGanhou
+    ? `${nomeVenc.nome} • ${nomeVenc.poderTotal} de poder`
+    : `${nomeVenc.nome} • novo campeão!`;
   if (campeaoGanhou) {
     const s = jogo.campeao.winStreak;
     document.getElementById('vitoriaSub').textContent = `${s} vitória${s > 1 ? 's' : ''} seguida${s > 1 ? 's' : ''} • ${jogo.campeao.poderTotal} de poder`;
   } else {
-    document.getElementById('vitoriaSub').textContent = `O desafiante virou o herói! ${nomeVenc.poderTotal} de poder`;
+    document.getElementById('vitoriaSub').textContent = `Derrubou @${nomePerd.username} • ${nomeVenc.poderTotal} de poder`;
   }
   el.classList.remove('oculto', 'animar');
   void el.offsetWidth;
@@ -440,14 +555,43 @@ function finalizarVitoria() {
 function atualizarAtores(dt) {
   ['campeao', 'desafiante'].forEach((side) => {
     const a = jogo.atores[side];
-    a.lunge += (a.lungeAlvo - a.lunge) * Math.min(1, dt * 12);
-    a.lungeAlvo += (0 - a.lungeAlvo) * Math.min(1, dt * 4.2);
+    a.ataque = Math.max(0, a.ataque - dt);
+    if (a.dash) {
+      const d = a.dash;
+      d.t += dt;
+      if (!d.volta) {
+        // Ida: dash rápido (ease-out) até encostar na frente do oponente.
+        const prog = Math.min(1, d.t / d.dur);
+        const ease = 1 - Math.pow(1 - prog, 3);
+        a.lunge = d.dir * d.dist * ease;
+        if (d.t > d.dur + 0.35) { d.volta = true; d.t = 0; } // segurança
+      } else {
+        // Volta: recua de volta ao pedestal.
+        const prog = Math.min(1, d.t / d.retorno);
+        const ease = prog < 0.5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+        a.lunge = d.dir * d.dist * (1 - ease);
+        if (prog >= 1) {
+          a.dash = null;
+          a.lunge = 0;
+          a.lungeAlvo = 0;
+        }
+      }
+    } else {
+      a.lunge += (a.lungeAlvo - a.lunge) * Math.min(1, dt * 14);
+      a.lungeAlvo += (0 - a.lungeAlvo) * Math.min(1, dt * 2.8);
+    }
     a.tilt += (a.tiltAlvo - a.tilt) * Math.min(1, dt * 12);
     a.tiltAlvo += (0 - a.tiltAlvo) * Math.min(1, dt * 4.5);
     a.flash = Math.max(0, a.flash - dt * 5.5);
     a.silhouette += (a.silhouetteAlvo - a.silhouette) * Math.min(1, dt * 5);
     if (jogo.fase !== 'VITORIA') a.jump += (0 - a.jump) * Math.min(1, dt * 8);
   });
+}
+
+function atualizarProjeteis(dt) {
+  if (!jogo.projeteis.length) return;
+  jogo.projeteis.forEach((p) => { p.t += dt; });
+  jogo.projeteis = jogo.projeteis.filter((p) => p.t < p.dur);
 }
 
 function atualizar(dt, dtReal) {
@@ -474,6 +618,7 @@ function atualizar(dt, dtReal) {
   cam.shake *= Math.max(0, 1 - dtReal * 9);
 
   atualizarAtores(dt);
+  atualizarProjeteis(dt);
 
   if (jogo.fase === 'FORJA') {
     forja.atualizar(dt);
@@ -516,6 +661,8 @@ function renderizar() {
     ctx.restore();
 
     const morta = a.pose === 'morta';
+    // Expressões: raiva durante a luta, boca aberta ao atacar, olhos na cor do poder.
+    const expressao = morta ? 'normal' : (jogo.fase === 'BATALHA' ? (a.ataque > 0 ? 'ataque' : 'raiva') : 'normal');
     chars.draw(ctx, f, cx, a.y, hpx, {
       t: jogo.tempo,
       seed: i * 1.7 + 0.4,
@@ -524,14 +671,89 @@ function renderizar() {
       flash: a.flash,
       alpha: 1,
       silhouette: a.silhouette,
-      pose: morta ? 'dead' : 'idle',
+      pose: morta ? 'dead' : (a.pose === 'celebrar' ? 'idle' : 'idle'),
+      expressao,
+      corOlhar: corPoder(f),
       // o perdedor cai para dentro da arena, ficando visível na câmera de vitória
       deadRot: morta ? (side === 'campeao' ? 1.4 : -1.4) : 1.4
     });
   });
 
+  jogo.projeteis.forEach((p) => desenharProjetil(ctx, p));
   vfx.desenhar(ctx);
   arena.desenharFrente(ctx, { fase: jogo.fase });
+  ctx.restore();
+}
+
+// Projéteis visíveis das armas à distância: flecha (arco), virote (besta), orbe (cajado) e esfera de feitiço (grimório).
+function desenharProjetil(ctx, p) {
+  const alvo = jogo.atores[p.alvo];
+  if (!alvo) return;
+  const hAlvo = alturaDoLado(p.alvo);
+  const prog = Math.min(1, p.t / p.dur);
+  const dx = alvo.x + (alvo.lunge || 0) - p.dir * 6;
+  const dy = alvo.y - hAlvo * 0.52;
+  const arco = (p.armaTipo === 'arco' || p.armaTipo === 'besta') ? Math.sin(prog * Math.PI) * 12 : 3;
+  const x = p.x + (dx - p.x) * prog;
+  const y = p.y + (dy - p.y) * prog - arco;
+  const cor = p.cor || '#ffd76a';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(p.dir || 1, 1); // desenha sempre apontando para +x
+  ctx.lineCap = 'round';
+  if (p.armaTipo === 'arco' || p.armaTipo === 'besta') {
+    const besta = p.armaTipo === 'besta';
+    // haste
+    ctx.strokeStyle = '#2a1608';
+    ctx.lineWidth = besta ? 7 : 5;
+    ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(10, 0); ctx.stroke();
+    ctx.strokeStyle = besta ? '#cbd5e1' : '#d9a066';
+    ctx.lineWidth = besta ? 4 : 2.8;
+    ctx.beginPath(); ctx.moveTo(-32, 0); ctx.lineTo(10, 0); ctx.stroke();
+    // penas / aletas
+    ctx.fillStyle = besta ? '#e2e8f0' : '#f3c969';
+    ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(-24, -8); ctx.lineTo(-19, 0); ctx.lineTo(-24, 8); ctx.closePath(); ctx.fill();
+    // ponta luminosa
+    ctx.shadowColor = cor; ctx.shadowBlur = 20;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(6, -9); ctx.lineTo(11, 0); ctx.lineTo(6, 9); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    // rastro de luz
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createLinearGradient(-46, 0, 22, 0);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(1, hexA(cor, 0.9));
+    ctx.strokeStyle = g; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(-48, 0); ctx.lineTo(20, 0); ctx.stroke();
+  } else {
+    ctx.globalCompositeOperation = 'lighter';
+    // rastro
+    const tr = ctx.createLinearGradient(-72, 0, 0, 0);
+    tr.addColorStop(0, 'rgba(0,0,0,0)');
+    tr.addColorStop(1, hexA(cor, 0.9));
+    ctx.strokeStyle = tr; ctx.lineWidth = 11;
+    ctx.shadowColor = cor; ctx.shadowBlur = 20;
+    ctx.beginPath(); ctx.moveTo(-72, 0); ctx.lineTo(0, 0); ctx.stroke();
+    // orbe
+    const raio = 13;
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, raio * 1.7);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.4, cor);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, raio * 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = cor; ctx.lineWidth = 2.4;
+    if (p.armaTipo === 'grimorio') {
+      ctx.save();
+      ctx.rotate(p.t * 16);
+      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, raio * 0.9, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
