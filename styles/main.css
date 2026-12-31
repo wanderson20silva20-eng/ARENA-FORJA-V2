@@ -1,0 +1,473 @@
+/* ============================================================
+   ARENA FORJA V2 — estilos base 9:16, responsividade e moldura
+   A cena lógica é um palco fixo de 540x960 px, escalado por JS
+   para caber em qualquer celular sem rolagem.
+   ============================================================ */
+
+:root {
+  --ouro: #f3c969;
+  --ouro-claro: #fff0b8;
+  --ouro-escuro: #8a5f1c;
+  --pedra: #2a2030;
+  --pedra-escura: #140d1c;
+  --madeira: #4a2f1c;
+  --azul: #4f8dff;
+  --vermelho: #ff4d5a;
+  --violeta: #b45cff;
+  --rosa: #ff8fb8;
+  --verde: #6ef7a8;
+  --fonte-titulo: Georgia, 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', serif;
+  --fonte-texto: 'Trebuchet MS', 'Segoe UI', Verdana, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #07040d;
+  font-family: var(--fonte-texto);
+  color: #fff;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 35%, #26152e 0%, #120a1c 45%, #050308 100%);
+}
+
+/* fundo decorativo do desktop (desfocado atrás do palco) */
+#viewport::before {
+  content: '';
+  position: absolute;
+  inset: -60px;
+  background:
+    radial-gradient(circle at 20% 25%, rgba(180, 92, 255, 0.14), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(255, 120, 60, 0.12), transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(243, 201, 105, 0.06), transparent 55%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+
+#stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 540px;
+  height: 960px;
+  transform: translate(-50%, -50%) scale(1);
+  transform-origin: center center;
+  overflow: hidden;
+  background: #140b1c;
+  box-shadow:
+    0 0 0 3px #1c1220,
+    0 0 0 7px var(--ouro-escuro),
+    0 0 0 9px #f3c969,
+    0 0 0 12px #2a1a12,
+    0 24px 80px rgba(0, 0, 0, 0.85);
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  width: 540px;
+  height: 960px;
+  display: block;
+}
+
+#ui {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.oculto {
+  display: none !important;
+}
+
+/* Botões e campos compartilhados */
+button {
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* ============================================================
+   MOLDURA MEDIEVAL (cantos dourados decorativos do palco)
+   ============================================================ */
+#stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  background:
+    linear-gradient(135deg, rgba(243, 201, 105, 0.9) 0, rgba(243, 201, 105, 0) 42px) top left / 72px 72px no-repeat,
+    linear-gradient(225deg, rgba(243, 201, 105, 0.9) 0, rgba(243, 201, 105, 0) 42px) top right / 72px 72px no-repeat,
+    linear-gradient(45deg, rgba(243, 201, 105, 0.9) 0, rgba(243, 201, 105, 0) 42px) bottom left / 72px 72px no-repeat,
+    linear-gradient(315deg, rgba(243, 201, 105, 0.9) 0, rgba(243, 201, 105, 0) 42px) bottom right / 72px 72px no-repeat;
+}
+
+/* ============================================================
+   MODO CAPTURA LIMPA
+   ============================================================ */
+#ui.limpo #hud,
+#ui.limpo #forja,
+#ui.limpo #vs,
+#ui.limpo #vitoria,
+#ui.limpo #pausa {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#ui.limpo #gearBtn {
+  opacity: 0.35;
+}
+
+/* ============================================================
+   GAVETA DE CONTROLES DO STREAMER
+   ============================================================ */
+.gear-btn {
+  position: absolute;
+  right: 6px;
+  top: 440px;
+  z-index: 50;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid var(--ouro);
+  background: radial-gradient(circle at 35% 30%, #4a3a55, #1a1022 75%);
+  color: var(--ouro-claro);
+  font-size: 21px;
+  line-height: 1;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  opacity: 0.85;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.gear-btn:hover { opacity: 1; transform: rotate(30deg); }
+
+.gaveta {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 340px;
+  height: 960px;
+  z-index: 55;
+  background:
+    linear-gradient(180deg, rgba(42, 26, 54, 0.98), rgba(18, 11, 26, 0.99)),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.02) 0 2px, transparent 2px 6px);
+  border-left: 3px solid var(--ouro);
+  box-shadow: -14px 0 40px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.gaveta.aberta { transform: translateX(0); }
+
+.gaveta-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 12px;
+  background: linear-gradient(180deg, #4a2f5e, #2a1938);
+  border-bottom: 2px solid var(--ouro-escuro);
+}
+.gaveta-titulo {
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  font-size: 19px;
+  color: var(--ouro-claro);
+  text-shadow: 0 2px 0 #3a2208;
+}
+.gaveta-fechar {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 2px solid var(--ouro);
+  background: #2a1a36;
+  color: var(--ouro-claro);
+  font-size: 17px;
+  font-weight: 700;
+}
+.gaveta-corpo {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.gaveta-secao {
+  background: rgba(10, 6, 16, 0.55);
+  border: 1px solid rgba(243, 201, 105, 0.28);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gaveta-rot {
+  font-family: var(--fonte-titulo);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ouro);
+  letter-spacing: 0.4px;
+}
+.campo-nome {
+  width: 100%;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(243, 201, 105, 0.5);
+  background: #170f20;
+  color: #fff;
+  font-size: 14px;
+  padding: 0 10px;
+  outline: none;
+}
+.campo-nome:focus { border-color: var(--ouro); box-shadow: 0 0 0 2px rgba(243, 201, 105, 0.25); }
+.gaveta-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.btn-medieval {
+  flex: 1 1 46%;
+  min-height: 38px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 2px solid #8a5f1c;
+  background: linear-gradient(180deg, #5a3d22 0%, #3a2412 55%, #24150a 100%);
+  color: #ffe9b0;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: var(--fonte-titulo);
+  text-shadow: 0 1px 0 #1a0d04;
+  box-shadow: inset 0 1px 0 rgba(255, 230, 170, 0.25), 0 2px 6px rgba(0, 0, 0, 0.5);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+.btn-medieval:hover { filter: brightness(1.15); }
+.btn-medieval:active { transform: translateY(1px) scale(0.985); }
+.btn-medieval.rosa { border-color: #b0486e; background: linear-gradient(180deg, #7a2a4c, #481428); color: #ffd7e8; }
+.btn-medieval.azul { border-color: #4f8dff; background: linear-gradient(180deg, #244b8f, #12264a); color: #dbeafe; }
+.btn-medieval.vermelho { border-color: #ff4d5a; background: linear-gradient(180deg, #7a1f28, #3d0e13); color: #ffd7da; }
+.btn-medieval.perigo { border-color: #b33; background: linear-gradient(180deg, #5c1a1a, #2e0c0c); color: #ffd0d0; }
+.linha-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  color: #f1e6ff;
+  padding: 3px 0;
+}
+.linha-toggle input { width: 18px; height: 18px; accent-color: #f3c969; }
+.ranking-top {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.rank-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(243, 201, 105, 0.08);
+  border: 1px solid rgba(243, 201, 105, 0.25);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+.rank-pos { color: var(--ouro); font-weight: 700; width: 28px; }
+.rank-nome { flex: 1; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rank-vit { color: #ffe08a; font-weight: 700; }
+.rank-seq { color: #ff9a7a; font-weight: 700; }
+.rank-vazio { color: #b8a8cc; font-style: italic; padding: 4px; }
+.gaveta-status {
+  font-size: 12px;
+  color: #c8b8de;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.gaveta-dica {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #b9a8d0;
+  border-top: 1px dashed rgba(243, 201, 105, 0.3);
+  padding-top: 9px;
+}
+.gaveta-dica code {
+  color: var(--ouro-claro);
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+
+/* ============================================================
+   FAIXA VS (intro)
+   ============================================================ */
+#vs {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+}
+.vs-brilho {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  width: 460px;
+  height: 460px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 220, 130, 0.55) 0%, rgba(255, 160, 60, 0.22) 30%, rgba(255, 120, 40, 0) 62%);
+  pointer-events: none;
+}
+.vs-medal {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background:
+    radial-gradient(circle at 34% 28%, #fff6cf 0%, #f3c969 28%, #b8781e 62%, #5a3708 100%);
+  border: 6px solid #fff0b8;
+  box-shadow:
+    0 0 0 5px #8a5f1c,
+    0 0 0 9px #2a1a08,
+    0 0 46px rgba(255, 200, 90, 0.85),
+    inset 0 -10px 18px rgba(60, 30, 0, 0.55),
+    inset 0 8px 14px rgba(255, 255, 255, 0.45);
+  transform: translateY(-56px);
+}
+.vs-letra {
+  font-family: var(--fonte-titulo);
+  font-weight: 900;
+  font-size: 84px;
+  line-height: 1;
+  color: #3a1c05;
+  text-shadow: 0 3px 0 #ffe9a0, 0 -2px 0 #7a4a12;
+}
+#vs.animar .vs-medal { animation: vsEntra 1.75s cubic-bezier(0.18, 0.9, 0.3, 1.15) both; }
+#vs.animar .vs-brilho { animation: vsBrilho 1.75s ease-out both; }
+@keyframes vsEntra {
+  0% { transform: translateY(-56px) scale(0.1) rotate(-30deg); opacity: 0; }
+  22% { transform: translateY(-56px) scale(1.18) rotate(6deg); opacity: 1; }
+  32% { transform: translateY(-56px) scale(1) rotate(0deg); opacity: 1; }
+  78% { transform: translateY(-56px) scale(1.04) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(-56px) scale(2.1) rotate(8deg); opacity: 0; }
+}
+@keyframes vsBrilho {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+}
+
+/* ============================================================
+   VITÓRIA
+   ============================================================ */
+#vitoria {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 210px;
+  z-index: 24;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.vitoria-placa {
+  min-width: 390px;
+  max-width: 500px;
+  padding: 14px 22px 12px;
+  text-align: center;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(56, 36, 16, 0.96) 0%, rgba(30, 17, 8, 0.96) 60%, rgba(16, 9, 4, 0.97) 100%);
+  border: 3px solid var(--ouro);
+  box-shadow:
+    0 0 0 3px #5c3a10,
+    0 0 34px rgba(255, 200, 90, 0.55),
+    inset 0 1px 0 rgba(255, 240, 190, 0.35);
+}
+.vitoria-titulo {
+  font-family: var(--fonte-titulo);
+  font-weight: 900;
+  font-size: 30px;
+  letter-spacing: 1px;
+  color: var(--ouro-claro);
+  text-shadow: 0 3px 0 #6b3f0c, 0 0 18px rgba(255, 200, 90, 0.7);
+}
+.vitoria-nome {
+  margin-top: 3px;
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 0 #000;
+}
+.vitoria-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #e8d4a8;
+}
+#vitoria.animar .vitoria-placa { animation: vitoriaEntra 0.65s cubic-bezier(0.18, 0.9, 0.3, 1.2) both; }
+@keyframes vitoriaEntra {
+  0% { transform: translateY(-40px) scale(0.7); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* ============================================================
+   PAUSA
+   ============================================================ */
+#pausa {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 3, 12, 0.6);
+  pointer-events: none;
+}
+.pausa-placa {
+  padding: 20px 34px;
+  border-radius: 14px;
+  border: 3px solid var(--ouro);
+  background: linear-gradient(180deg, #3a2630, #1a1020);
+  font-family: var(--fonte-titulo);
+  font-size: 34px;
+  font-weight: 900;
+  color: var(--ouro-claro);
+  text-align: center;
+  text-shadow: 0 3px 0 #000;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+}
+.pausa-placa small {
+  display: block;
+  margin-top: 6px;
+  font-family: var(--fonte-texto);
+  font-size: 13px;
+  font-weight: 400;
+  color: #d8c8ee;
+}

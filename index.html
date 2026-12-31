@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0714">
+  <title>ARENA FORJA V2 — Forja do Lutador ao Vivo</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23140d1c'/%3E%3Cpath d='M32 6l6 14 14-4-8 12 10 10-16-2-6 16-6-16-16 2 10-10-8-12 14 4z' fill='%23f3c969'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/hud.css">
+  <link rel="stylesheet" href="styles/forge.css">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage" aria-label="Arena Forja V2">
+      <canvas id="game" width="540" height="960"></canvas>
+
+      <div id="ui">
+        <!-- ===================== HUD DA LUTA ===================== -->
+        <div id="hud" class="oculto">
+          <div class="card-lutador campeao" id="cardCampeao"></div>
+          <div class="card-lutador desafiante" id="cardDesafiante"></div>
+          <div id="filaFlutuante" class="fila-flutuante"></div>
+          <div id="faixaFila" class="faixa-fila"></div>
+          <div id="narracao" class="narracao oculto"></div>
+        </div>
+
+        <!-- ===================== FORJA DO LUTADOR ===================== -->
+        <div id="forja" class="oculto">
+          <div class="placa-forja">
+            <span class="placa-titulo">⚒ FORJA DO LUTADOR</span>
+            <span class="placa-quem" id="forjaQuem">@desafiante</span>
+          </div>
+          <div class="grade-forja" id="gradeForja"></div>
+          <div class="forja-fala" id="forjaFala"></div>
+
+          <div class="revelacao oculto" id="revelacao">
+            <div class="revelacao-aro">
+              <canvas id="revelacaoRetrato" width="148" height="148"></canvas>
+            </div>
+            <div class="revelacao-texto">ENTROU NA ARENA</div>
+            <div class="revelacao-nome" id="revelacaoNome">@desafiante</div>
+          </div>
+
+          <div class="comparativo" id="comparativo">
+            <div class="cmp-coluna campeao">
+              <div class="cmp-titulo">⚔ CAMPEÃO</div>
+              <div class="cmp-linhas" id="cmpCampeao"></div>
+            </div>
+            <div class="cmp-coluna forjando">
+              <div class="cmp-titulo">🔨 FORJANDO</div>
+              <div class="cmp-linhas" id="cmpForjando"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===================== VS ===================== -->
+        <div id="vs" class="oculto">
+          <div class="vs-brilho"></div>
+          <div class="vs-medal">
+            <span class="vs-letra">V</span><span class="vs-letra">S</span>
+          </div>
+        </div>
+
+        <!-- ===================== VITÓRIA ===================== -->
+        <div id="vitoria" class="oculto">
+          <div class="vitoria-placa">
+            <div class="vitoria-titulo" id="vitoriaTitulo">👑 VITÓRIA!</div>
+            <div class="vitoria-nome" id="vitoriaNome">@campeao</div>
+            <div class="vitoria-sub" id="vitoriaSub"></div>
+          </div>
+        </div>
+
+        <!-- ===================== PAUSA ===================== -->
+        <div id="pausa" class="oculto">
+          <div class="pausa-placa">⏸ PAUSADO<br><small>Use a engrenagem para retomar</small></div>
+        </div>
+
+        <!-- ===================== CONTROLES DO STREAMER ===================== -->
+        <button id="gearBtn" class="gear-btn" type="button" title="Controles do streamer" aria-label="Controles do streamer">⚙</button>
+
+        <aside id="gaveta" class="gaveta oculto" aria-label="Controles do streamer">
+          <div class="gaveta-topo">
+            <span class="gaveta-titulo">⚙ Controles do Streamer</span>
+            <button id="fecharGaveta" class="gaveta-fechar" type="button" aria-label="Fechar">✕</button>
+          </div>
+          <div class="gaveta-corpo">
+            <div class="gaveta-secao">
+              <div class="gaveta-rot">💬 Simulador LIVE</div>
+              <input id="nomeSim" class="campo-nome" type="text" maxlength="20" placeholder="Nome (deixe vazio p/ aleatório)" autocomplete="off">
+              <div class="gaveta-botoes">
+                <button id="btnSimFila" class="btn-medieval" type="button">Comentou FILA</button>
+                <button id="btnSimLutar" class="btn-medieval" type="button">Comentou LUTAR</button>
+                <button id="btnRosa" class="btn-medieval rosa" type="button">🌹 Presente Rosa</button>
+              </div>
+            </div>
+
+            <div class="gaveta-secao">
+              <div class="gaveta-rot">🎮 Partida</div>
+              <div class="gaveta-botoes">
+                <button id="btnPularForja" class="btn-medieval" type="button">⏭ Pular Forja</button>
+                <button id="btnPausar" class="btn-medieval" type="button">⏸ Pausar</button>
+                <button id="btnEspCampeao" class="btn-medieval azul" type="button">⚡ Especial Campeão</button>
+                <button id="btnEspDesafiante" class="btn-medieval vermelho" type="button">⚡ Especial Desafiante</button>
+                <button id="btnResetTorneio" class="btn-medieval" type="button">🔄 Reiniciar Torneio</button>
+              </div>
+            </div>
+
+            <div class="gaveta-secao">
+              <div class="gaveta-rot">🔊 Áudio e Narração</div>
+              <label class="linha-toggle"><input id="chkSfx" type="checkbox" checked> Efeitos sonoros (SFX)</label>
+              <label class="linha-toggle"><input id="chkVoz" type="checkbox" checked> Narração em voz (pt-BR)</label>
+            </div>
+
+            <div class="gaveta-secao">
+              <div class="gaveta-rot">🖥 Interface</div>
+              <div class="gaveta-botoes">
+                <button id="btnModoLimpo" class="btn-medieval" type="button">🧹 Limpar interface (modo captura)</button>
+                <button id="btnPonte" class="btn-medieval" type="button">🔌 Ligar ponte local (8081)</button>
+              </div>
+              <div class="gaveta-status" id="statusPonte">⚪ ponte desligada</div>
+            </div>
+
+            <div class="gaveta-secao">
+              <div class="gaveta-rot">🏆 Top 5 Ranking (localStorage)</div>
+              <ol class="ranking-top" id="rankingTop"></ol>
+              <button id="btnResetRanking" class="btn-medieval perigo" type="button">🗑 Resetar Ranking</button>
+            </div>
+
+            <div class="gaveta-dica">
+              API do streamer: <code>window.ArenaAPI</code> —
+              <code>addToQueue</code>, <code>triggerGift</code>, <code>skipForge</code>,
+              <code>triggerSpecial</code>, <code>pause</code>, <code>resume</code>, <code>resetTournament</code>.
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+/* ============================================================
+   ARENA FORJA V2 — FORJA DO LUTADOR
+   Placa dourada, grade iluminada das 7 etapas, revelação circular
+   e tabela comparativa CAMPEÃO vs FORJANDO.
+   ============================================================ */
+
+#forja {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+/* ---------- Placa dourada no topo ---------- */
+.placa-forja {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 420px;
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background:
+    linear-gradient(180deg, #fff0b8 0%, #f3c969 34%, #c98a22 72%, #8a5a12 100%);
+  border: 2px solid #fff6cf;
+  box-shadow:
+    0 0 0 3px #5c3a10,
+    0 0 0 5px #2a1808,
+    0 6px 18px rgba(0, 0, 0, 0.65),
+    0 0 26px rgba(255, 200, 90, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -6px 10px rgba(70, 36, 4, 0.5);
+  z-index: 4;
+  line-height: 1.05;
+}
+.placa-titulo {
+  font-family: var(--fonte-titulo);
+  font-weight: 900;
+  font-size: 21px;
+  letter-spacing: 1.4px;
+  color: #3a1c05;
+  text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
+}
+.placa-quem {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #4a2608;
+}
+
+/* ---------- Grade translúcida com borda dourada ---------- */
+.grade-forja {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 408px;
+  padding: 7px 9px;
+  border-radius: 13px;
+  background:
+    linear-gradient(180deg, rgba(28, 16, 40, 0.82) 0%, rgba(14, 8, 22, 0.8) 100%);
+  border: 2px solid rgba(243, 201, 105, 0.92);
+  box-shadow:
+    0 0 0 2px rgba(40, 24, 8, 0.85),
+    0 10px 26px rgba(0, 0, 0, 0.6),
+    0 0 22px rgba(255, 200, 90, 0.22),
+    inset 0 0 22px rgba(243, 201, 105, 0.1);
+  z-index: 3;
+}
+.linha-grade {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 27px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #c8b2e6;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+.lg-rotulo {
+  flex: none;
+  width: 104px;
+  font-family: var(--fonte-titulo);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #a98bcc;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lg-valor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.lg-icone {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1;
+}
+.lg-texto {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #000;
+}
+.lg-selo {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: #7c6a94;
+}
+.linha-grade.ativa {
+  background: linear-gradient(90deg, rgba(243, 201, 105, 0.3) 0%, rgba(243, 201, 105, 0.08) 100%);
+  box-shadow: 0 0 0 1px rgba(243, 201, 105, 0.8), 0 0 16px rgba(255, 200, 90, 0.38);
+}
+.linha-grade.ativa .lg-rotulo { color: #f3c969; }
+.linha-grade.ativa .lg-selo { color: #f3c969; }
+.linha-grade.girando .lg-texto {
+  color: #ffe9a8;
+  text-shadow: 0 0 10px rgba(255, 210, 120, 0.85), 0 1px 0 #000;
+}
+.linha-grade.travada .lg-rotulo { color: #f3c969; }
+.linha-grade.travada .lg-texto { color: #fff9e0; }
+.linha-grade.travada .lg-selo {
+  color: #6ef7a8;
+  text-shadow: 0 0 8px rgba(110, 247, 168, 0.9);
+}
+.linha-grade.brilho { animation: linhaBrilho 0.7s ease-out; }
+@keyframes linhaBrilho {
+  0% { background: rgba(255, 232, 160, 0.75); box-shadow: 0 0 26px rgba(255, 220, 130, 0.95); }
+  100% { background: transparent; box-shadow: none; }
+}
+
+/* ---------- Frase do narrador ---------- */
+.forja-fala {
+  position: absolute;
+  top: 298px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 452px;
+  min-height: 36px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffe9b8;
+  text-shadow: 0 2px 2px #000, 0 0 12px rgba(0, 0, 0, 0.9);
+  background: rgba(12, 7, 18, 0.62);
+  border: 1px solid rgba(243, 201, 105, 0.45);
+  border-radius: 10px;
+  z-index: 3;
+}
+.forja-fala.pulsar { animation: falaPulso 0.45s ease-out; }
+@keyframes falaPulso {
+  0% { transform: translateX(-50%) scale(0.92); opacity: 0.2; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+/* ---------- Revelação circular "ENTROU NA ARENA" ---------- */
+.revelacao {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 130px;
+  background: radial-gradient(circle at 50% 42%, rgba(10, 5, 16, 0.55) 0%, rgba(6, 3, 12, 0.86) 100%);
+}
+.revelacao-aro {
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 40%, #5a4578 0%, #2a1c3e 55%, #120a1e 100%);
+  border: 4px solid #f3c969;
+  box-shadow:
+    0 0 0 4px #8a5f1c,
+    0 0 0 8px #2a1808,
+    0 0 52px rgba(255, 205, 95, 0.85),
+    inset 0 0 24px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+.revelacao-aro canvas {
+  width: 164px;
+  height: 164px;
+  border-radius: 50%;
+  display: block;
+}
+.revelacao-texto {
+  margin-top: 16px;
+  font-family: var(--fonte-titulo);
+  font-weight: 900;
+  font-size: 25px;
+  letter-spacing: 2.5px;
+  color: #ffe08a;
+  text-shadow: 0 3px 0 #6b3f0c, 0 0 22px rgba(255, 200, 90, 0.8);
+}
+.revelacao-nome {
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 2px 0 #000;
+}
+.revelacao.animar .revelacao-aro { animation: aroRevela 0.75s cubic-bezier(0.16, 0.9, 0.28, 1.18) both; }
+.revelacao.animar .revelacao-texto { animation: textoRevela 0.6s ease-out 0.22s both; }
+.revelacao.animar .revelacao-nome { animation: textoRevela 0.6s ease-out 0.36s both; }
+@keyframes aroRevela {
+  0% { transform: scale(0.15) rotate(-120deg); opacity: 0; }
+  65% { transform: scale(1.09) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+@keyframes textoRevela {
+  0% { transform: translateY(14px) scale(0.85); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* ---------- Painel comparativo CAMPEÃO vs FORJANDO ---------- */
+.comparativo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 276px;
+  display: flex;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  background:
+    linear-gradient(180deg, rgba(32, 20, 44, 0.96) 0%, rgba(16, 10, 24, 0.985) 55%, rgba(8, 5, 12, 0.995) 100%);
+  border-top: 3px solid var(--ouro);
+  box-shadow:
+    0 -8px 26px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 240, 190, 0.35);
+  z-index: 4;
+}
+.cmp-coluna {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 6px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(243, 201, 105, 0.5);
+}
+.cmp-coluna.campeao {
+  background: linear-gradient(180deg, rgba(46, 80, 150, 0.4) 0%, rgba(16, 26, 54, 0.55) 100%);
+  border-color: rgba(79, 141, 255, 0.65);
+  box-shadow: inset 0 0 18px rgba(79, 141, 255, 0.14);
+}
+.cmp-coluna.forjando {
+  background: linear-gradient(180deg, rgba(150, 48, 48, 0.38) 0%, rgba(52, 16, 20, 0.55) 100%);
+  border-color: rgba(255, 100, 100, 0.6);
+  box-shadow: inset 0 0 18px rgba(255, 90, 90, 0.12);
+}
+.cmp-titulo {
+  flex: none;
+  text-align: center;
+  font-family: var(--fonte-titulo);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.8px;
+  color: var(--ouro-claro);
+  text-shadow: 0 2px 0 #000;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid rgba(243, 201, 105, 0.35);
+}
+.cmp-linhas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1px;
+  min-height: 0;
+}
+.cmp-linha {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  line-height: 1.15;
+}
+.cmp-rot {
+  flex: none;
+  width: 54px;
+  font-size: 8.6px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+  color: #b29bd0;
+  white-space: nowrap;
+}
+.cmp-val {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.2px;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: break-word;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+}
+.cmp-linha.campeao .cmp-val { color: #dbeafe; }
+.cmp-linha.forjando .cmp-val { color: #ffe2e2; }
+.cmp-linha.ativo {
+  background: rgba(243, 201, 105, 0.14);
+}
+.cmp-linha.ativo .cmp-val {
+  color: #ffe08a;
+  text-shadow: 0 0 8px rgba(255, 210, 110, 0.8), 0 1px 0 #000;
+}
+.cmp-linha.travada .cmp-rot { color: #f3c969; }
+.cmp-linha.travada .cmp-val { color: #fff8e2; }
+.cmp-linha.forjando.travada { animation: cmpTrava 0.5s ease-out; }
+@keyframes cmpTrava {
+  0% { background: rgba(255, 232, 160, 0.42); }
+  100% { background: transparent; }
+}

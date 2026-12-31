@@ -1,0 +1,189 @@
+// Áudio sintetizado com Web Audio API (SFX) e narração com Web Speech API em pt-BR.
+// Nenhum arquivo externo. Tudo protegido para nunca gerar erro no console.
+
+class MotorAudio {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.sfxOn = true;
+    this.vozOn = true;
+    this.ultimaFala = 0;
+    this.voz = null;
+    this.vozCarregada = false;
+  }
+
+  // Cria/retoma o contexto apenas após interação do usuário.
+  desbloquear() {
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.5;
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch (e) {
+      this.ctx = null;
+    }
+  }
+
+  _pronto() {
+    return this.sfxOn && this.ctx && this.master;
+  }
+
+  _tom({ freq = 440, freqFim = null, tipo = 'sine', dur = 0.15, vol = 0.2, delay = 0 }) {
+    if (!this._pronto()) return;
+    try {
+      const t0 = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (freqFim !== null) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqFim), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    } catch (e) { /* silencioso */ }
+  }
+
+  _ruido({ dur = 0.2, vol = 0.2, freq = 1200, q = 0.8, tipo = 'lowpass', delay = 0 }) {
+    if (!this._pronto()) return;
+    try {
+      const t0 = this.ctx.currentTime + delay;
+      const taxa = this.ctx.sampleRate;
+      const tam = Math.max(1, Math.floor(taxa * dur));
+      const buf = this.ctx.createBuffer(1, tam, taxa);
+      const dados = buf.getChannelData(0);
+      for (let i = 0; i < tam; i += 1) dados[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filtro = this.ctx.createBiquadFilter();
+      filtro.type = tipo;
+      filtro.frequency.value = freq;
+      filtro.Q.value = q;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(filtro);
+      filtro.connect(g);
+      g.connect(this.master);
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+    } catch (e) { /* silencioso */ }
+  }
+
+  martelo() {
+    this._ruido({ dur: 0.12, vol: 0.4, freq: 900, tipo: 'bandpass', q: 1.2 });
+    this._tom({ freq: 160, freqFim: 55, tipo: 'triangle', dur: 0.22, vol: 0.5 });
+    this._tom({ freq: 1400, freqFim: 700, tipo: 'square', dur: 0.06, vol: 0.08 });
+  }
+
+  tick() {
+    this._tom({ freq: 880, freqFim: 1180, tipo: 'square', dur: 0.035, vol: 0.05 });
+  }
+
+  revelar() {
+    this._tom({ freq: 392, freqFim: 784, tipo: 'sine', dur: 0.25, vol: 0.18 });
+    this._tom({ freq: 587, tipo: 'triangle', dur: 0.3, vol: 0.12, delay: 0.08 });
+  }
+
+  corte() {
+    this._ruido({ dur: 0.14, vol: 0.3, freq: 3600, tipo: 'highpass' });
+    this._tom({ freq: 1500, freqFim: 420, tipo: 'sawtooth', dur: 0.12, vol: 0.08 });
+  }
+
+  impacto() {
+    this._ruido({ dur: 0.16, vol: 0.38, freq: 420, tipo: 'lowpass' });
+    this._tom({ freq: 190, freqFim: 48, tipo: 'sine', dur: 0.24, vol: 0.5 });
+  }
+
+  critico() {
+    this.impacto();
+    this._tom({ freq: 1240, freqFim: 620, tipo: 'square', dur: 0.12, vol: 0.1, delay: 0.02 });
+  }
+
+  explosao() {
+    this._ruido({ dur: 0.75, vol: 0.55, freq: 260, tipo: 'lowpass' });
+    this._tom({ freq: 110, freqFim: 28, tipo: 'sine', dur: 0.75, vol: 0.6 });
+    this._ruido({ dur: 0.25, vol: 0.25, freq: 1800, tipo: 'bandpass', delay: 0.03 });
+  }
+
+  especial() {
+    this._tom({ freq: 220, freqFim: 880, tipo: 'sawtooth', dur: 0.55, vol: 0.12 });
+    this._tom({ freq: 330, freqFim: 1320, tipo: 'triangle', dur: 0.5, vol: 0.1, delay: 0.1 });
+  }
+
+  cura() {
+    [523, 659, 784, 1047].forEach((f, i) => this._tom({ freq: f, tipo: 'sine', dur: 0.3, vol: 0.14, delay: i * 0.08 }));
+  }
+
+  torcida(forca = 1) {
+    this._ruido({ dur: 0.9, vol: 0.11 * forca, freq: 620, tipo: 'bandpass', q: 0.4 });
+    this._ruido({ dur: 0.7, vol: 0.06 * forca, freq: 1500, tipo: 'bandpass', q: 0.5, delay: 0.1 });
+  }
+
+  vitoria() {
+    const notas = [523, 659, 784, 1047, 1319];
+    notas.forEach((f, i) => this._tom({ freq: f, tipo: 'triangle', dur: 0.28, vol: 0.16, delay: i * 0.1 }));
+    this.torcida(1.4);
+  }
+
+  rosa() {
+    [988, 1175, 1568].forEach((f, i) => this._tom({ freq: f, tipo: 'sine', dur: 0.22, vol: 0.12, delay: i * 0.07 }));
+  }
+
+  _carregarVoz() {
+    if (this.vozCarregada) return;
+    this.vozCarregada = true;
+    try {
+      if (!('speechSynthesis' in window)) return;
+      const vozes = window.speechSynthesis.getVoices();
+      this.voz = vozes.find((v) => /^pt[-_]BR/i.test(v.lang)) || vozes.find((v) => /^pt/i.test(v.lang)) || null;
+    } catch (e) { this.voz = null; }
+  }
+
+  falar(texto) {
+    if (!this.vozOn || !texto) return;
+    try {
+      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) return;
+      const agora = Date.now();
+      if (agora - this.ultimaFala < 900) return;
+      this.ultimaFala = agora;
+      this._carregarVoz();
+      const u = new window.SpeechSynthesisUtterance(String(texto));
+      u.lang = 'pt-BR';
+      u.rate = 1.12;
+      u.pitch = 0.92;
+      u.volume = 0.9;
+      if (this.voz) u.voice = this.voz;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* silencioso */ }
+  }
+
+  pararFala() {
+    try {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch (e) { /* silencioso */ }
+  }
+}
+
+export const audio = new MotorAudio();
+
+// Alguns navegadores carregam as vozes de forma assíncrona.
+try {
+  if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', () => {
+      audio.vozCarregada = false;
+      audio._carregarVoz();
+    });
+  }
+} catch (e) { /* silencioso */ }
