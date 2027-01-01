@@ -1,6 +1,8 @@
 {
   "_leia-me": "Mapeamento opcional de artes PNG locais. Deixe vazio para usar o compositor procedural 2.5D. Para trocar uma arte, coloque o PNG transparente na pasta indicada e registre o id do item aqui. Ex: \"caracters\": {\"valquiria\": \"assets/characters/valquiria.png\"}. Chaves aceitas: characters, weapons, arena, vfx, ui.",
-  "characters": {},
+  "characters": {
+    "valquiria": "assets/characters/valquiria.jpg"
+  },
   "weapons": {},
   "arena": {},
   "vfx": {},

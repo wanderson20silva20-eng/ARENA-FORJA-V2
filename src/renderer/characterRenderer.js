@@ -931,7 +931,28 @@ export class CharacterRenderer {
     try {
       if (!url) return;
       const img = new Image();
-      img.onload = () => { this.imagens.set(id, img); this.cache.clear(); };
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        // Chroma-key: remove fundo magenta (#ff00ff) para PNGs com fundo sólido.
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const cx = c.getContext('2d');
+        cx.drawImage(img, 0, 0);
+        try {
+          const data = cx.getImageData(0, 0, c.width, c.height);
+          const px = data.data;
+          for (let i = 0; i < px.length; i += 4) {
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            if (r > 180 && g < 90 && b > 180) {
+              px[i + 3] = 0;
+            }
+          }
+          cx.putImageData(data, 0, 0);
+        } catch (e) { /* CORS ou outro: mantém imagem original */ }
+        this.imagens.set(id, c);
+        this.cache.clear();
+      };
       img.onerror = () => {};
       img.src = url;
     } catch (e) { /* silencioso */ }
@@ -946,7 +967,8 @@ export class CharacterRenderer {
     for (let i = 0; i < ids.length; i += 1) {
       if (this.manifest.characters[ids[i]]) {
         const img = this.imagens.get(ids[i]);
-        if (img && img.complete && img.naturalWidth > 0) return img;
+        const w = (img && (img.naturalWidth || img.width)) || 0;
+        if (img && w > 0) return img;
       }
     }
     return null;
@@ -2592,7 +2614,9 @@ export class CharacterRenderer {
     const imagem = this._imagemDoLutador(fighter);
     if (imagem) {
       const alt = heightPx * 1.2;
-      const larg = alt * (imagem.naturalWidth / Math.max(1, imagem.naturalHeight));
+      const iw = imagem.naturalWidth || imagem.width;
+      const ih = imagem.naturalHeight || imagem.height;
+      const larg = alt * (iw / Math.max(1, ih));
       ctx.drawImage(imagem, -larg / 2, -alt + 2, larg, alt);
       if (silhouette > 0.01) {
         ctx.globalCompositeOperation = 'source-atop';
