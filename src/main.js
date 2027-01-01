@@ -691,6 +691,8 @@ function renderizar() {
       silhouette: a.silhouette,
       pose: morta ? 'dead' : (a.pose === 'celebrar' ? 'idle' : 'idle'),
       expressao,
+      ataque: a.ataque || 0,
+      andando: !!a.dash,
       corOlhar: corPoder(f),
       // o perdedor cai para dentro da arena, ficando visível na câmera de vitória
       deadRot: morta ? (side === 'campeao' ? 1.4 : -1.4) : 1.4

@@ -12,6 +12,19 @@ const AX = 180;   // âncora X (centro dos pés)
 const AY = 372;   // âncora Y (linha dos pés)
 const ALTURA_BASE = 230; // altura do personagem médio no sprite
 
+// Pivôs do rig em coordenadas locais do sprite (âncora nos pés em 0,0).
+const PIVOS_RIG = {
+  costa: [0, -110],
+  pernaEsq: [-12.5, -62],
+  pernaDir: [12.5, -62],
+  bracoTras: [-30, -110],
+  tronco: [0, -64],
+  cabeca: [0, -122],
+  capa: [0, -112],
+  bracoFrente: [30, -110],
+  sigilo: [0, 0]
+};
+
 // ---------- utilitários de cor e forma ----------
 function hexParaRgb(hex) {
   let h = String(hex || '#ffffff').replace('#', '');
@@ -875,6 +888,7 @@ export class CharacterRenderer {
   constructor(manifest = null) {
     this.manifest = manifest || {};
     this.cache = new Map();
+    this.rigCache = new Map();
     this.limiteCache = 64;
     this.q = 1;
     this.tmp = document.createElement('canvas');
@@ -996,6 +1010,194 @@ export class CharacterRenderer {
       this.cache.delete(primeira);
     }
     return canvas;
+  }
+
+  // ---------- RIG: uma peça em cache por parte do corpo ----------
+  _configVisual(fighter) {
+    const v1 = (fighter.raca1 && fighter.raca1.visual) || {};
+    const v2 = fighter.raca2 ? (fighter.raca2.visual || {}) : null;
+    const armaduraId = fighter.armadura ? fighter.armadura.id : 'couro';
+    const pal = ARMADURAS_VISUAL[armaduraId] || ARMADURAS_VISUAL.ferro;
+    const corpo = v1.corpo || 'normal';
+    const pele = v1.pele || '#f0c39a';
+    const cabelo = v1.cabelo || '#4a3423';
+    const olhos = v1.olhos || '#ffe9a8';
+    const orelhas = v1.orelhas || 'redondas';
+    const chifres = v1.chifres || (v2 && v2.chifres) || null;
+    const asas = v1.asas || (v2 && v2.asas) || null;
+    const cauda = v1.cauda || (v2 && v2.cauda) || null;
+    const halo = !!(v1.halo || (v2 && v2.halo));
+    const valquiria = !!v1.valquiria;
+    const poderCor = (fighter.poder && fighter.poder.id !== 'sem' && fighter.poder.cor) || pal.glow;
+    const armasTipo = fighter.arma ? fighter.arma.tipo : 'punhos';
+    const dupla = armasTipo === 'espadasCurvas' || armasTipo === 'espadaDupla' || armasTipo === 'adagas';
+    return { v1, v2, armaduraId, pal, corpo, pele, cabelo, olhos, orelhas, chifres, asas, cauda, halo, valquiria, poderCor, armasTipo, dupla };
+  }
+
+  _desenharCostas(ctx, cfg) {
+    if (cfg.asas) this._desenharAsas(ctx, cfg.asas, cfg.pele);
+    if (cfg.cauda) this._desenharCauda(ctx, cfg.cauda, cfg.cabelo, cfg.pele);
+    if (hallowed(cfg.halo)) this._desenharHalo(ctx);
+  }
+
+  _desenharBaseSombra(ctx) {
+    const g = ctx.createLinearGradient(0, -70, 0, 6);
+    g.addColorStop(0, '#1f1b2e');
+    g.addColorStop(1, 'rgba(10,7,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-26, -64);
+    ctx.quadraticCurveTo(-34, -24, -20, 4);
+    ctx.quadraticCurveTo(-8, -6, 0, 4);
+    ctx.quadraticCurveTo(8, -6, 20, 4);
+    ctx.quadraticCurveTo(34, -24, 26, -64);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  _desenharBracoTrasComArma(ctx, cfg) {
+    const { pal, pele, armaduraId, corpo, poderCor, armasTipo, dupla } = cfg;
+    this._desenharBraco(ctx, -30, -110, -46, -82, pal, pele, armaduraId, corpo, false, -1);
+    if (dupla) {
+      ctx.save();
+      ctx.translate(-46, -84);
+      ctx.rotate(0.16);
+      ctx.scale(-1, 1);
+      ctx.scale(1.32, 1.32);
+      if (armasTipo === 'espadasCurvas') laminaCurva(ctx, VIOLETA);
+      else if (armasTipo === 'adagas') desenharArmaUnica(ctx, { tipo: 'adagas' }, poderCor);
+      else desenharArmaUnica(ctx, { tipo: 'espada' }, poderCor);
+      ctx.restore();
+    } else if (armasTipo === 'arco') {
+      ctx.save();
+      ctx.translate(-50, -142);
+      ctx.scale(1.34, 1.34);
+      desenharArco(ctx, poderCor);
+      ctx.restore();
+    } else if (armasTipo === 'besta') {
+      ctx.save();
+      ctx.translate(-40, -92);
+      ctx.scale(1.32, 1.32);
+      desenharBesta(ctx, poderCor);
+      ctx.restore();
+    } else if (armasTipo === 'escudo') {
+      desenharEscudo(ctx);
+    }
+  }
+
+  _desenharCabecaCompleta(ctx, fighter, cfg) {
+    const { v1, pele, cabelo, olhos, orelhas, chifres, corpo, valquiria, poderCor, armaduraId, pal, halo } = cfg;
+    this._desenharCabeca(ctx, {
+      pele, cabelo, olhos, orelhas, chifres, corpo, valquiria, poderCor, armaduraId, pal,
+      cabeloLongo: !!v1.cabeloLongo, elmoAsas: !!v1.elmoAsas, halo,
+      chapeu: !!v1.chapeu, mascara: !!v1.mascara, barba: !!v1.barba, presas: !!v1.presas,
+      capa: !!v1.capa, escamas: !!v1.escamas, pelo: !!v1.pelo, ciclope: !!v1.ciclope
+    });
+  }
+
+  _desenharBracoFrenteComArma(ctx, fighter, cfg) {
+    const { pal, pele, armaduraId, corpo, poderCor, armasTipo } = cfg;
+    this._desenharBraco(ctx, 30, -110, 46, -82, pal, pele, armaduraId, corpo, true, 1);
+    ctx.save();
+    ctx.translate(46, -84);
+    ctx.rotate(-0.06);
+    ctx.scale(1.38, 1.38);
+    if (armasTipo === 'espadasCurvas') laminaCurva(ctx, VIOLETA);
+    else if (armasTipo === 'escudo' || armasTipo === 'espadaDupla') desenharArmaUnica(ctx, { tipo: 'espada' }, poderCor);
+    else if (armasTipo === 'arco' || armasTipo === 'besta') desenharArmaUnica(ctx, { tipo: 'punhos' }, poderCor);
+    else desenharArmaUnica(ctx, fighter.arma, poderCor);
+    ctx.restore();
+  }
+
+  _renderParteRig(fighter, tipo) {
+    const cfg = this._configVisual(fighter);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(CW * this.q);
+    canvas.height = Math.round(CH * this.q);
+    const c = canvas.getContext('2d');
+    c.setTransform(this.q, 0, 0, this.q, 0, 0);
+    c.translate(AX, AY);
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    const { pal, armaduraId, corpo, pele } = cfg;
+    switch (tipo) {
+      case 'costa': this._desenharCostas(c, cfg); break;
+      case 'baseSombra': this._desenharBaseSombra(c); break;
+      case 'pernaEsq': this._desenharPernas(c, pal, armaduraId, corpo, pele, -1); break;
+      case 'pernaDir': this._desenharPernas(c, pal, armaduraId, corpo, pele, 1); break;
+      case 'bracoTras': this._desenharBracoTrasComArma(c, cfg); break;
+      case 'tronco':
+        this._desenharTorso(c, pal, armaduraId, pele, corpo, cfg.valquiria, cfg.poderCor);
+        this._desenharFaixaEstilo(c, fighter);
+        break;
+      case 'cabeca': this._desenharCabecaCompleta(c, fighter, cfg); break;
+      case 'capa': this._desenharCapa(c); break;
+      case 'bracoFrente': this._desenharBracoFrenteComArma(c, fighter, cfg); break;
+      case 'sigilo': this._desenharSigiloGolpe(c, fighter, cfg.poderCor); break;
+      default: break;
+    }
+    this._aplicarVolume(c);
+    return canvas;
+  }
+
+  _obterRig(fighter) {
+    const cfg = this._configVisual(fighter);
+    if (cfg.corpo === 'slime') return null;
+    const chave = this._chave(fighter);
+    if (this.rigCache.has(chave)) return this.rigCache.get(chave);
+    const temCostas = !!(cfg.asas || cfg.cauda || cfg.halo);
+    const sombra = cfg.corpo === 'sombra';
+    const rig = {
+      costa: temCostas ? this._renderParteRig(fighter, 'costa') : null,
+      pernaEsq: this._renderParteRig(fighter, sombra ? 'baseSombra' : 'pernaEsq'),
+      pernaDir: sombra ? null : this._renderParteRig(fighter, 'pernaDir'),
+      bracoTras: this._renderParteRig(fighter, 'bracoTras'),
+      tronco: this._renderParteRig(fighter, 'tronco'),
+      cabeca: this._renderParteRig(fighter, 'cabeca'),
+      capa: cfg.v1.capa ? this._renderParteRig(fighter, 'capa') : null,
+      bracoFrente: this._renderParteRig(fighter, 'bracoFrente'),
+      sigilo: fighter.golpe ? this._renderParteRig(fighter, 'sigilo') : null
+    };
+    this.rigCache.set(chave, rig);
+    if (this.rigCache.size > 24) {
+      const primeira = this.rigCache.keys().next().value;
+      this.rigCache.delete(primeira);
+    }
+    return rig;
+  }
+
+  // Desenha uma peça do rig girada em torno do próprio pivô, com a espessura 2.5D por sombra.
+  _desenharParteRig(ctx, spr, pivo, ang, s, respira, flash) {
+    if (!spr) return;
+    const tx = pivo[0] * s;
+    const ty = pivo[1] * s + respira;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(ang);
+    ctx.translate(-tx, -ty);
+    ctx.shadowColor = 'rgba(10, 6, 20, 0.9)';
+    ctx.shadowOffsetX = 5.5 * s * this.q;
+    ctx.shadowOffsetY = -1.9 * s * this.q;
+    ctx.shadowBlur = 0;
+    const dx = -AX * s;
+    const dy = -AY * s + respira;
+    const w = CW * s;
+    const h = CH * s;
+    if (flash > 0.01) {
+      const tc = this.tmp.getContext('2d');
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'source-over';
+      tc.clearRect(0, 0, this.tmp.width, this.tmp.height);
+      tc.drawImage(spr, 0, 0);
+      tc.globalCompositeOperation = 'source-atop';
+      tc.fillStyle = `rgba(255,255,255,${Math.min(1, flash) * 0.88})`;
+      tc.fillRect(0, 0, this.tmp.width, this.tmp.height);
+      tc.globalCompositeOperation = 'source-over';
+      ctx.drawImage(this.tmp, 0, 0, this.tmp.width, this.tmp.height, dx, dy, w, h);
+    } else {
+      ctx.drawImage(spr, dx, dy, w, h);
+    }
+    ctx.restore();
   }
 
   corAura(fighter) {
@@ -1172,12 +1374,13 @@ export class CharacterRenderer {
     ctx.restore();
   }
 
-  _desenharPernas(ctx, pal, armaduraId, corpo, pele) {
+  _desenharPernas(ctx, pal, armaduraId, corpo, pele, apenasLado = 0) {
     const osso = corpo === 'osso';
     const semArmadura = armaduraId === 'semArmadura';
     const corPerna = osso ? '#e8e4d8' : (semArmadura ? '#3b2c4a' : escurecer(pal.dark, 0.25));
     const corBota = osso ? '#d6d2c4' : (semArmadura ? '#5b3a1e' : pal.base);
     [-1, 1].forEach((lado) => {
+      if (apenasLado && lado !== apenasLado) return;
       const x = lado === 1 ? 3 : -22;
       ctx.fillStyle = gradVertical(ctx, -62, -14, corPerna, escurecer(corPerna, 0.35));
       rr(ctx, x, -62, 19, 48, 8);
@@ -2210,6 +2413,43 @@ export class CharacterRenderer {
       if (silhouette > 0.01) {
         ctx.globalCompositeOperation = 'source-atop';
       }
+      ctx.restore();
+      return;
+    }
+
+    // Rig: cada parte gira no próprio pivô (cabeça, tronco, braços, pernas, capa e costa).
+    const rig = silhouette <= 0.01 ? this._obterRig(fighter) : null;
+    if (rig) {
+      const ataque = Math.max(0, opts.ataque || 0);
+      const andando = !!opts.andando;
+      const ampAtaque = Math.min(1, ataque * 4);
+      const passo = andando ? Math.sin(t * 16 + seed) : 0;
+      const resp = Math.sin(t * 2.6 + seed);
+      const ang = {
+        costa: Math.sin(t * 2.0 + seed) * 0.05 + passo * 0.12,
+        pernaEsq: -passo * 0.34,
+        pernaDir: passo * 0.34,
+        bracoTras: -passo * 0.3 + resp * 0.03,
+        tronco: resp * 0.018 + passo * 0.03 + ampAtaque * 0.06,
+        cabeca: -resp * 0.02 + Math.sin(t * 1.3 + seed) * 0.02 - ampAtaque * 0.03,
+        capa: Math.sin(t * 2.0 + seed + 0.7) * 0.06 - passo * 0.14,
+        bracoFrente: resp * 0.035 - passo * 0.24 + ampAtaque * (0.3 + Math.sin(t * 26) * 0.55),
+        sigilo: Math.sin(t * 2.2 + seed) * 0.08
+      };
+      const ordem = ['costa', 'pernaEsq', 'pernaDir', 'bracoTras', 'tronco', 'cabeca', 'capa', 'bracoFrente', 'sigilo'];
+      ordem.forEach((nome) => {
+        this._desenharParteRig(ctx, rig[nome], PIVOS_RIG[nome], ang[nome] || 0, s, respira, flash);
+        if (nome === 'cabeca' && opts.expressao && opts.expressao !== 'normal' && silhouette < 0.55) {
+          // A expressão acompanha a rotação e o pivô da cabeça.
+          const [px, py] = PIVOS_RIG.cabeca;
+          ctx.save();
+          ctx.translate(px * s, py * s + respira);
+          ctx.rotate(ang.cabeca);
+          ctx.translate(-px * s, -py * s - respira);
+          this._desenharExpressao(ctx, fighter, s, opts.expressao, t, opts.corOlhar || cor, respira);
+          ctx.restore();
+        }
+      });
       ctx.restore();
       return;
     }
