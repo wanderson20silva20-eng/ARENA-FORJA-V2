@@ -13,7 +13,7 @@ import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js';
 import { CharacterRenderer } from './renderer/characterRenderer.js';
-import { Scene3D } from './renderer3d/scene3d.js';
+import { Scene3D } from './renderer3d/scene3d.js?v=2';
 import { VfxRenderer } from './renderer/vfxRenderer.js';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';
@@ -27,6 +27,8 @@ const CHAO_FORJA = 668;
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+const canvasFrente = document.getElementById('gameFrente');
+const ctxFrente = canvasFrente.getContext('2d');
 const ui = document.getElementById('ui');
 const stage = document.getElementById('stage');
 
@@ -35,6 +37,8 @@ function redimensionar() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(LARG * dpr);
   canvas.height = Math.round(ALT * dpr);
+  canvasFrente.width = Math.round(LARG * dpr);
+  canvasFrente.height = Math.round(ALT * dpr);
   const s = Math.min(window.innerWidth / LARG, window.innerHeight / ALT);
   stage.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
@@ -662,12 +666,13 @@ function atualizar(dt, dtReal) {
 function renderizar() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, LARG, ALT);
+  ctxFrente.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctxFrente.clearRect(0, 0, LARG, ALT);
   const use3d = (jogo.fase !== 'FORJA') && scene3d.ready;
+  // camada de trás: arena 2D (sempre) + personagens 2D (só na forja)
   ctx.save();
   arena.aplicarCamera(ctx, jogo.cam);
-  if (!use3d) {
-    arena.desenharFundo(ctx, { camera: jogo.cam, fase: jogo.fase });
-  }
+  arena.desenharFundo(ctx, { camera: jogo.cam, fase: jogo.fase });
 
   if (!use3d) {
   ['campeao', 'desafiante'].forEach((side, i) => {
@@ -717,22 +722,24 @@ function renderizar() {
       if (!f) return;
       const hpx = alturaDoLado(side);
       const cx = a.x + a.lunge;
-      const morta = a.pose === 'morta';
-      const expressao = morta ? 'normal' : (jogo.fase === 'VITORIA' ? 'vitoria' : (jogo.fase === 'BATALHA' ? (a.flash > 0.25 ? 'dano' : (a.ataque > 0 ? 'ataque' : 'raiva')) : 'normal'));
       scene3d.setChar(side, {
-        x: cx, dir: a.dir || (side === 'campeao' ? 1 : -1),
+        x: cx, y: a.y, h: hpx, dir: a.dir || (side === 'campeao' ? 1 : -1),
         tilt: a.tilt, jump: a.jump, ataque: a.ataque || 0,
         ataqueDur: a.ataqueDur || 0.5, andando: !!a.dash,
-        t: jogo.tempo, scale: hpx / 160
+        t: jogo.tempo, pose: a.pose
       });
     });
     scene3d.render();
   }
-
-  jogo.projeteis.forEach((p) => desenharProjetil(ctx, p));
-  vfx.desenhar(ctx);
-  arena.desenharFrente(ctx, { fase: jogo.fase });
   ctx.restore();
+
+  // camada da frente: projéteis, efeitos e tochas/vinheta sobre os personagens
+  ctxFrente.save();
+  arena.aplicarCamera(ctxFrente, jogo.cam);
+  jogo.projeteis.forEach((p) => desenharProjetil(ctxFrente, p));
+  vfx.desenhar(ctxFrente);
+  arena.desenharFrente(ctxFrente, { fase: jogo.fase });
+  ctxFrente.restore();
 }
 
 // Projéteis visíveis das armas à distância: flecha (arco), virote (besta), orbe (cajado) e esfera de feitiço (grimório).

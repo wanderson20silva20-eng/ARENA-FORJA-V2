@@ -78,12 +78,13 @@ html, body {
     0 24px 80px rgba(0, 0, 0, 0.85);
 }
 
-#game {
+#game, #game3d, #gameFrente {
   position: absolute;
   inset: 0;
   width: 540px;
   height: 960px;
   display: block;
+  pointer-events: none;
 }
 
 #ui {
