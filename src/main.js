@@ -227,6 +227,10 @@ function iniciarIntroVS() {
   audio.pararFala();
   audio.ultimaFala = 0;
   arena.definirModo('batalha');
+  // Intro em plano aberto: sem zoom, os dois lutadores ficam visíveis.
+  jogo.cam.alvoZoom = 1;
+  jogo.cam.alvoPanX = 0;
+  jogo.cam.alvoPanY = 0;
   hud.mostrar();
   hud.definirLutadores(jogo.campeao, jogo.desafiante);
   hud.atualizarFila();
@@ -626,12 +630,6 @@ function atualizar(dt, dtReal) {
   let alvoZoom = cam.alvoZoom;
   let alvoPanX = cam.alvoPanX;
   let alvoPanY = cam.alvoPanY;
-  if (jogo.fase === 'INTRO_VS') {
-    const t = jogo.tempoFase;
-    if (t < 0.72) { alvoZoom = 1.5; alvoPanX = 120; alvoPanY = -80; }
-    else if (t < 1.46) { alvoZoom = 1.5; alvoPanX = -120; alvoPanY = -80; }
-    else { alvoZoom = 1; alvoPanX = 0; alvoPanY = 0; }
-  }
   cam.zoom += (alvoZoom - cam.zoom) * Math.min(1, dt * 6);
   cam.panX += (alvoPanX - cam.panX) * Math.min(1, dt * 6);
   cam.panY += (alvoPanY - cam.panY) * Math.min(1, dt * 6);

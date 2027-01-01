@@ -334,15 +334,17 @@ button {
 .vs-brilho {
   position: absolute;
   left: 50%;
-  top: 43%;
-  width: 280px;
-  height: 280px;
+  top: 300px;
+  width: 200px;
+  height: 200px;
   transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgba(255, 220, 130, 0.34) 0%, rgba(255, 170, 70, 0.12) 34%, rgba(255, 120, 40, 0) 64%);
   pointer-events: none;
 }
 .vs-medal {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 300px;
   width: 84px;
   height: 84px;
   border-radius: 50%;
@@ -359,7 +361,7 @@ button {
     0 0 22px rgba(255, 200, 90, 0.55),
     inset 0 -5px 9px rgba(60, 30, 0, 0.5),
     inset 0 4px 7px rgba(255, 255, 255, 0.4);
-  transform: translateY(-54px);
+  transform: translate(-50%, -50%);
   opacity: 0;
 }
 .vs-letra {
@@ -373,11 +375,11 @@ button {
 #vs.animar .vs-medal { animation: vsEntra 1.2s ease-out both; }
 #vs.animar .vs-brilho { animation: vsBrilho 1.2s ease-out both; }
 @keyframes vsEntra {
-  0% { transform: translateY(-54px) scale(0.5) rotate(-18deg); opacity: 0; }
-  18% { transform: translateY(-54px) scale(1.08) rotate(4deg); opacity: 1; }
-  30% { transform: translateY(-54px) scale(1) rotate(0deg); opacity: 1; }
-  68% { transform: translateY(-54px) scale(1.02) rotate(0deg); opacity: 1; }
-  100% { transform: translateY(-54px) scale(1.16) rotate(3deg); opacity: 0; }
+  0% { transform: translate(-50%, -50%) scale(0.5) rotate(-18deg); opacity: 0; }
+  18% { transform: translate(-50%, -50%) scale(1.08) rotate(4deg); opacity: 1; }
+  30% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+  68% { transform: translate(-50%, -50%) scale(1.02) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.16) rotate(3deg); opacity: 0; }
 }
 @keyframes vsBrilho {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
