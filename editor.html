@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARENA FORJA V2 — Editor de Personagem</title>
+  <style>
+    body { margin:0; font-family: system-ui, sans-serif; background:#140d1c; color:#f3e9d2; }
+    .wrap { max-width:960px; margin:0 auto; padding:16px; display:grid; grid-template-columns: 1fr 320px; gap:16px; }
+    h1 { grid-column:1/-1; margin:0 0 8px; font-size:20px; }
+    .painel { background:#1f1730; border:1px solid #3a2d52; border-radius:12px; padding:12px; }
+    .campo { display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
+    .campo label { font-size:12px; opacity:.8; }
+    .campo select, .campo input { padding:6px; border-radius:8px; border:1px solid #3a2d52; background:#0c0714; color:#f3e9d2; }
+    .linha { display:flex; gap:8px; flex-wrap:wrap; }
+    .btn { padding:8px 12px; border-radius:8px; border:none; background:#f3c969; color:#140d1c; font-weight:700; cursor:pointer; }
+    .btn.sec { background:#3a2d52; color:#f3e9d2; }
+    canvas { background:#0c0714; border-radius:12px; display:block; margin:0 auto; }
+    .stats { font-size:12px; opacity:.9; line-height:1.6; }
+    .lista { max-height:200px; overflow:auto; font-size:12px; }
+    .item { padding:4px 6px; border-bottom:1px solid #3a2d52; display:flex; justify-content:space-between; align-items:center; }
+    @media (max-width:720px){ .wrap{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>⚒ Editor de Personagem — ARENA FORJA V2</h1>
+    <div class="painel">
+      <div class="linha">
+        <div class="campo" style="flex:1"><label>Nome</label><input id="nome" value="Meu Lutador"></div>
+        <div class="campo" style="flex:1"><label>Usuário</label><input id="username" value="meu_lutador"></div>
+      </div>
+      <div class="campo"><label>Raça 1</label><select id="raca1"></select></div>
+      <div class="campo"><label>Raça 2 (híbrido, opcional)</label><select id="raca2"></select></div>
+      <div class="campo"><label>Tamanho</label><select id="tamanho"></select></div>
+      <div class="campo"><label>Estilo</label><select id="estilo"></select></div>
+      <div class="campo"><label>Poder</label><select id="poder"></select></div>
+      <div class="campo"><label>Arma</label><select id="arma"></select></div>
+      <div class="campo"><label>Armadura</label><select id="armadura"></select></div>
+      <div class="campo"><label>Golpe Final</label><select id="golpe"></select></div>
+      <div class="linha">
+        <button class="btn" id="btnExportar">⬇ Exportar JSON</button>
+        <button class="btn sec" id="btnSalvar">💾 Salvar no navegador</button>
+        <label class="btn sec" for="imp">⬆ Importar</label>
+        <input id="imp" type="file" accept="application/json" hidden>
+      </div>
+    </div>
+    <div class="painel" style="text-align:center">
+      <canvas id="preview" width="270" height="480"></canvas>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="painel" style="grid-column:1/-1">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <b>Personagens salvos</b>
+        <button class="btn sec" id="btnLimpar">Limpar</button>
+      </div>
+      <div class="lista" id="lista"></div>
+    </div>
+  </div>
+  <script type="module" src="src/editor.js"></script>
+</body>
+</html>

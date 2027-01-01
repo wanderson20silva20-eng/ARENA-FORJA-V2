@@ -176,3 +176,62 @@ export function montarLutador(sessao, previa = null) {
 export function acharGolpe(id) {
   return acharItem(GOLPES, id);
 }
+
+// Cria um personagem completo a partir de ids (usado pelo editor visual).
+export function criarPersonagem({
+  username = 'personagem',
+  nome = 'Personagem',
+  raca1Id = 'humano',
+  raca2Id = null,
+  tamanhoId = 'medio',
+  estiloId = 'duelista',
+  poderId = 'fogo',
+  armaId = 'espada',
+  armaduraId = 'couro',
+  golpeId = 'raio',
+  cor = '#e8b25c'
+} = {}) {
+  const raca1 = acharItem(RACAS, raca1Id) || RACAS[0];
+  const raca2 = raca2Id ? (acharItem(RACAS, raca2Id) || null) : null;
+  const tamanho = acharItem(TAMANHOS, tamanhoId) || TAMANHOS[0];
+  const estilo = acharItem(ESTILOS, estiloId) || ESTILOS[0];
+  const poder = acharItem(PODERES, poderId) || PODERES[0];
+  const arma = acharItem(ARMAS, armaId) || ARMAS[0];
+  const armadura = acharItem(ARMADURAS, armaduraId) || ARMADURAS[0];
+  const golpe = acharItem(GOLPES, golpeId) || GOLPES[0];
+
+  const modsRaca = raca2
+    ? { hp: (raca1.mods.hp + raca2.mods.hp) / 2, atk: (raca1.mods.atk + raca2.mods.atk) / 2, def: (raca1.mods.def + raca2.mods.def) / 2, vel: (raca1.mods.vel + raca2.mods.vel) / 2 }
+    : raca1.mods;
+
+  const m = somarMods([modsRaca, tamanho.mods, estilo.mods, poder.mods, arma.mods, armadura.mods]);
+
+  const hpMax = Math.round(limitar(BASE.hp * m.hp, 170, 560));
+  const atk = Math.round(limitar(BASE.atk * m.atk, 12, 42));
+  const def = Math.round(limitar(BASE.def * m.def, 4, 46));
+  const vel = Math.round(limitar(BASE.vel * m.vel, 24, 98));
+
+  const poderTotal = Math.round(atk * 2 + def * 1.4 + vel * 0.6 + hpMax * 0.14 + (golpe.tipo === 'dano' ? 8 : 4));
+
+  return {
+    id: username,
+    username,
+    nome,
+    isCampeao: false,
+    raca1,
+    raca2,
+    tamanho,
+    estilo,
+    poder,
+    arma,
+    armadura,
+    golpe,
+    hpMax,
+    atk,
+    def,
+    vel,
+    poderTotal,
+    winStreak: 0,
+    cor
+  };
+}
