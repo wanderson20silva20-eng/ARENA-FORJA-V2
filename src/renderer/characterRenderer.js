@@ -1090,7 +1090,7 @@ export class CharacterRenderer {
     } else if (armasTipo === 'arco') {
       ctx.save();
       ctx.translate(-50, -142);
-      ctx.scale(1.34, 1.34);
+      ctx.scale(0.8, 0.8);
       desenharArco(ctx, poderCor);
       ctx.restore();
     } else if (armasTipo === 'besta') {
@@ -1430,7 +1430,7 @@ export class CharacterRenderer {
     } else if (armasTipo === 'arco') {
       ctx.save();
       ctx.translate(-50, -142);
-      ctx.scale(1.34, 1.34);
+      ctx.scale(0.8, 0.8);
       desenharArco(ctx, poderCor);
       ctx.restore();
     } else if (armasTipo === 'besta') {
