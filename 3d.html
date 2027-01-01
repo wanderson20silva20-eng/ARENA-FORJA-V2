@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARENA FORJA V2 - Protótipo 3D</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a0614; }
+    #info { position: absolute; top: 10px; left: 10px; color: #fff; font-family: sans-serif; font-size: 12px; z-index: 10; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="info">Protótipo 3D (Three.js) — personagem articulado com espada. Clique para animar.</div>
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0a0614);
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.6, 4.5);
+    camera.lookAt(0, 1.0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // Luzes
+    const amb = new THREE.AmbientLight(0xffffff, 0.4);
+    scene.add(amb);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.0);
+    dir.position.set(2, 4, 3);
+    dir.castShadow = true;
+    scene.add(dir);
+    const rim = new THREE.DirectionalLight(0x88aaff, 0.6);
+    rim.position.set(-3, 2, -2);
+    scene.add(rim);
+
+    // Chão
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ color: 0x1a1230 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Personagem (esqueleto simples)
+    const group = new THREE.Group();
+    scene.add(group);
+
+    const matBody = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.6, metalness: 0.1 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xf0c39a, roughness: 0.7 });
+    const matArmor = new THREE.MeshStandardMaterial({ color: 0x3a2a5c, roughness: 0.5, metalness: 0.3 });
+    const matSword = new THREE.MeshStandardMaterial({ color: 0xcfd6e6, roughness: 0.2, metalness: 0.9 });
+
+    // Tronco
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.5, 8, 16), matArmor);
+    torso.position.y = 1.0;
+    torso.castShadow = true;
+    group.add(torso);
+
+    // Cabeça
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), matSkin);
+    head.position.y = 1.6;
+    head.castShadow = true;
+    group.add(head);
+
+    // Braço direito (pivot no ombro)
+    const armR = new THREE.Group();
+    armR.position.set(0.32, 1.35, 0);
+    group.add(armR);
+    const upperR = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.32, 6, 12), matBody);
+    upperR.position.y = -0.18;
+    upperR.castShadow = true;
+    armR.add(upperR);
+    const forearmR = new THREE.Group();
+    forearmR.position.y = -0.36;
+    armR.add(forearmR);
+    const lowerR = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.3, 6, 12), matBody);
+    lowerR.position.y = -0.16;
+    lowerR.castShadow = true;
+    forearmR.add(lowerR);
+    // Espada
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.02), matSword);
+    sword.position.y = -0.6;
+    forearmR.add(sword);
+
+    // Braço esquerdo
+    const armL = new THREE.Group();
+    armL.position.set(-0.32, 1.35, 0);
+    group.add(armL);
+    const upperL = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.32, 6, 12), matBody);
+    upperL.position.y = -0.18;
+    upperL.castShadow = true;
+    armL.add(upperL);
+    const forearmL = new THREE.Group();
+    forearmL.position.y = -0.36;
+    armL.add(forearmL);
+    const lowerL = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.3, 6, 12), matBody);
+    lowerL.position.y = -0.16;
+    lowerL.castShadow = true;
+    forearmL.add(lowerL);
+
+    // Pernas
+    const legR = new THREE.Group();
+    legR.position.set(0.12, 0.7, 0);
+    group.add(legR);
+    const thighR = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.35, 6, 12), matArmor);
+    thighR.position.y = -0.2;
+    thighR.castShadow = true;
+    legR.add(thighR);
+    const shinR = new THREE.Group();
+    shinR.position.y = -0.4;
+    legR.add(shinR);
+    const calfR = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.35, 6, 12), matArmor);
+    calfR.position.y = -0.2;
+    calfR.castShadow = true;
+    shinR.add(calfR);
+
+    const legL = new THREE.Group();
+    legL.position.set(-0.12, 0.7, 0);
+    group.add(legL);
+    const thighL = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.35, 6, 12), matArmor);
+    thighL.position.y = -0.2;
+    thighL.castShadow = true;
+    legL.add(thighL);
+    const shinL = new THREE.Group();
+    shinL.position.y = -0.4;
+    legL.add(shinL);
+    const calfL = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.35, 6, 12), matArmor);
+    calfL.position.y = -0.2;
+    calfL.castShadow = true;
+    shinL.add(calfL);
+
+    // Animação de corte
+    let t = 0;
+    let attacking = false;
+    document.addEventListener('click', () => { attacking = true; t = 0; });
+
+    function update(dt) {
+      if (attacking) {
+        t += dt;
+        const phase = Math.min(t / 0.7, 1);
+        // antecipação -> corte -> recuperação
+        let armAngle, foreAngle;
+        if (phase < 0.25) {
+          const p = phase / 0.25;
+          armAngle = -0.3 - p * 1.2;
+          foreAngle = 0.2 + p * 0.6;
+        } else if (phase < 0.55) {
+          const p = (phase - 0.25) / 0.3;
+          armAngle = -1.5 + p * 2.6;
+          foreAngle = 0.8 - p * 1.4;
+        } else {
+          const p = (phase - 0.55) / 0.45;
+          armAngle = 1.1 * (1 - p);
+          foreAngle = -0.6 * (1 - p);
+        }
+        armR.rotation.z = armAngle;
+        forearmR.rotation.z = foreAngle;
+        // pernas: passo
+        legR.rotation.x = Math.sin(t * 6) * 0.2;
+        shinR.rotation.x = Math.max(0, Math.sin(t * 6)) * 0.3;
+        legL.rotation.x = -Math.sin(t * 6) * 0.2;
+        shinL.rotation.x = Math.max(0, -Math.sin(t * 6)) * 0.3;
+        if (phase >= 1) attacking = false;
+      } else {
+        // idle: respiração + balanço
+        const idle = performance.now() / 1000;
+        armR.rotation.z = Math.sin(idle * 2) * 0.05;
+        forearmR.rotation.z = 0.1 + Math.sin(idle * 2 + 1) * 0.05;
+        armL.rotation.z = -Math.sin(idle * 2) * 0.05;
+        forearmL.rotation.z = -0.1 + Math.sin(idle * 2 + 1) * 0.05;
+        legR.rotation.x = Math.sin(idle * 1.5) * 0.03;
+        legL.rotation.x = -Math.sin(idle * 1.5) * 0.03;
+        torso.position.y = 1.0 + Math.sin(idle * 2) * 0.02;
+        head.position.y = 1.6 + Math.sin(idle * 2) * 0.02;
+      }
+    }
+
+    let last = performance.now();
+    function loop() {
+      requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      update(dt);
+      renderer.render(scene, camera);
+    }
+    loop();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
