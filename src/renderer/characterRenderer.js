@@ -1194,17 +1194,37 @@ export class CharacterRenderer {
     const b = parte === 'superior' ? cotovelo : mao;
     ctx.save();
     ctx.lineCap = 'round';
+    // contorno escuro
     ctx.strokeStyle = 'rgba(12,10,22,0.9)';
     ctx.lineWidth = 19;
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
     ctx.lineTo(b[0], b[1]);
     ctx.stroke();
-    ctx.strokeStyle = corManga;
+    // volume: gradiente perpendicular ao osso (luz vinda de cima-esquerda)
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    const grad = ctx.createLinearGradient(mx - nx * 9, my - ny * 9, mx + nx * 9, my + ny * 9);
+    grad.addColorStop(0, clarear(corManga, 0.22));
+    grad.addColorStop(0.55, corManga);
+    grad.addColorStop(1, escurecer(corManga, 0.32));
+    ctx.strokeStyle = grad;
     ctx.lineWidth = 15;
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
     ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    // filete de luz especular
+    ctx.strokeStyle = hexA('#ffffff', 0.22);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(a[0] + nx * 4, a[1] + ny * 4);
+    ctx.lineTo(b[0] + nx * 4, b[1] + ny * 4);
     ctx.stroke();
     ctx.restore();
     if (parte === 'inferior') {

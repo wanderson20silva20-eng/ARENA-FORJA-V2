@@ -322,7 +322,7 @@ function aoEventoCombate(ev) {
         const hA = alturaDoLado(ev.side);
         const hD = alturaDoLado(ev.alvo);
         const gap = Math.abs(alvo.x - atacante.x);
-        const encosto = 10 + (hA + hD) * 0.05; // sobreposição leve das silhuetas: contato visível
+        const encosto = 34 + (hA + hD) * 0.16; // mantém um vão visível entre as silhuetas (sem entrar um no outro)
         const dist = Math.max(18, gap - encosto);
         atacante.lungeAlvo = 0;
         atacante.dash = { dir, dist, t: 0, dur: 0.3, retorno: 0.38, volta: false };
@@ -376,7 +376,7 @@ function aoEventoCombate(ev) {
         const hD = alturaDoLado(ev.alvo);
         const gap = Math.abs(al.x - c.x);
         const dir = al.x > c.x ? 1 : -1;
-        const encosto = 10 + (hA + hD) * 0.05;
+        const encosto = 34 + (hA + hD) * 0.16;
         const dist = Math.max(18, gap - encosto);
         c.lungeAlvo = 0;
         c.dash = { dir, dist, t: 0, dur: 0.52, retorno: 0.42, volta: false };
