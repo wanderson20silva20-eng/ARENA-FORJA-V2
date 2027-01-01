@@ -13,17 +13,31 @@ const AY = 372;   // âncora Y (linha dos pés)
 const ALTURA_BASE = 230; // altura do personagem médio no sprite
 
 // Pivôs do rig em coordenadas locais do sprite (âncora nos pés em 0,0).
+// Joelhos e cotovelos são filhos do quadril e do ombro: giram junto com o pai.
 const PIVOS_RIG = {
   costa: [0, -110],
-  pernaEsq: [-12.5, -62],
-  pernaDir: [12.5, -62],
+  coxaEsq: [-12.5, -62],
+  canelaEsq: [-12.5, -32],
+  coxaDir: [12.5, -62],
+  canelaDir: [12.5, -32],
   bracoTras: [-30, -110],
+  antebracoTras: [-40, -94],
   tronco: [0, -64],
   cabeca: [0, -122],
   capa: [0, -112],
   bracoFrente: [30, -110],
+  antebracoFrente: [40, -94],
   sigilo: [0, 0]
 };
+
+// Gira um ponto em torno de um centro (usado para posicionar o pivô filho).
+function girarPonto(p, centro, ang) {
+  const dx = p[0] - centro[0];
+  const dy = p[1] - centro[1];
+  const c = Math.cos(ang);
+  const sn = Math.sin(ang);
+  return [centro[0] + dx * c - dy * sn, centro[1] + dx * sn + dy * c];
+}
 
 // ---------- utilitários de cor e forma ----------
 function hexParaRgb(hex) {
@@ -1056,8 +1070,13 @@ export class CharacterRenderer {
   }
 
   _desenharBracoTrasComArma(ctx, cfg) {
-    const { pal, pele, armaduraId, corpo, poderCor, armasTipo, dupla } = cfg;
+    const { pal, pele, armaduraId, corpo } = cfg;
     this._desenharBraco(ctx, -30, -110, -46, -82, pal, pele, armaduraId, corpo, false, -1);
+    this._desenharArmaTras(ctx, cfg);
+  }
+
+  _desenharArmaTras(ctx, cfg) {
+    const { poderCor, armasTipo, dupla } = cfg;
     if (dupla) {
       ctx.save();
       ctx.translate(-46, -84);
@@ -1096,8 +1115,13 @@ export class CharacterRenderer {
   }
 
   _desenharBracoFrenteComArma(ctx, fighter, cfg) {
-    const { pal, pele, armaduraId, corpo, poderCor, armasTipo } = cfg;
+    const { pal, pele, armaduraId, corpo } = cfg;
     this._desenharBraco(ctx, 30, -110, 46, -82, pal, pele, armaduraId, corpo, true, 1);
+    this._desenharArmaFrente(ctx, fighter, cfg);
+  }
+
+  _desenharArmaFrente(ctx, fighter, cfg) {
+    const { poderCor, armasTipo } = cfg;
     ctx.save();
     ctx.translate(46, -84);
     ctx.rotate(-0.06);
@@ -1107,6 +1131,94 @@ export class CharacterRenderer {
     else if (armasTipo === 'arco' || armasTipo === 'besta') desenharArmaUnica(ctx, { tipo: 'punhos' }, poderCor);
     else desenharArmaUnica(ctx, fighter.arma, poderCor);
     ctx.restore();
+  }
+
+  // Perna em dois ossos: coxa (pivô no quadril) e canela+bota (pivô no joelho).
+  _desenharPernaParte(ctx, pal, armaduraId, corpo, pele, lado, parte) {
+    const osso = corpo === 'osso';
+    const semArmadura = armaduraId === 'semArmadura';
+    const corPerna = osso ? '#e8e4d8' : (semArmadura ? '#3b2c4a' : escurecer(pal.dark, 0.25));
+    const corBota = osso ? '#d6d2c4' : (semArmadura ? '#5b3a1e' : pal.base);
+    const cx = lado === 1 ? 12.5 : -12.5;
+    if (parte === 'coxa') {
+      ctx.fillStyle = gradVertical(ctx, -62, -30, corPerna, escurecer(corPerna, 0.35));
+      rr(ctx, cx - 9.5, -62, 19, 34, 8);
+      ctx.fill();
+      contorno(ctx, 'rgba(12,10,22,0.8)', 2.4);
+      return;
+    }
+    ctx.fillStyle = gradVertical(ctx, -36, -12, clarear(corPerna, 0.06), escurecer(corPerna, 0.35));
+    rr(ctx, cx - 9.5, -36, 19, 28, 7);
+    ctx.fill();
+    contorno(ctx, 'rgba(12,10,22,0.8)', 2.4);
+    // bota / greva
+    const bx = lado === 1 ? 1 : -25;
+    ctx.fillStyle = gradVertical(ctx, -22, 0, clarear(corBota, 0.15), corBota, escurecer(corBota, 0.3));
+    ctx.beginPath();
+    ctx.moveTo(bx, -22);
+    ctx.lineTo(bx + 24, -22);
+    ctx.lineTo(bx + 24 + lado * 3, -5);
+    ctx.quadraticCurveTo(bx + 24 + lado * 3, 2, bx + 18 + lado * 3, 2);
+    ctx.lineTo(bx - 2 + lado * 1, 2);
+    ctx.quadraticCurveTo(bx - 3, -2, bx, -8);
+    ctx.closePath();
+    ctx.fill();
+    contorno(ctx, 'rgba(12,10,22,0.8)', 2.4);
+    if (!osso && !semArmadura) {
+      // joelheira cobre a emenda do joelho
+      ctx.fillStyle = gradMetal(ctx, cx - 10, cx + 10, pal);
+      elipse(ctx, cx, -33, 10, 8);
+      ctx.fill();
+      contorno(ctx, 'rgba(12,10,22,0.8)', 2.2);
+      ctx.strokeStyle = hexA(pal.light, 0.8);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx + 3, -16);
+      ctx.lineTo(bx + 20, -16);
+      ctx.stroke();
+    }
+  }
+
+  // Braço em dois ossos: superior (pivô no ombro) e antebraço+mão (pivô no cotovelo).
+  _desenharBracoParte(ctx, cfg, frente, parte) {
+    const { pal, pele, armaduraId, corpo } = cfg;
+    const osso = corpo === 'osso';
+    const sombra = corpo === 'sombra';
+    const semArmadura = armaduraId === 'semArmadura';
+    const corManga = osso ? '#e8e4d8' : (sombra ? '#2a2440' : (semArmadura ? pele : escurecer(pal.base, 0.12)));
+    const lado = frente ? 1 : -1;
+    const ombro = [30 * lado, -110];
+    const cotovelo = [40 * lado, -94];
+    const mao = [46 * lado, -82];
+    const a = parte === 'superior' ? ombro : cotovelo;
+    const b = parte === 'superior' ? cotovelo : mao;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(12,10,22,0.9)';
+    ctx.lineWidth = 19;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.strokeStyle = corManga;
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.restore();
+    if (parte === 'inferior') {
+      if (!osso && !sombra && !semArmadura) {
+        ctx.fillStyle = gradMetal(ctx, mao[0] - 10, mao[0] + 10, pal);
+        rr(ctx, mao[0] - 9, mao[1] - 8, 18, 15, 6);
+        ctx.fill();
+        contorno(ctx, 'rgba(12,10,22,0.8)', 2.2);
+      }
+      ctx.fillStyle = osso ? '#f0ede4' : (sombra ? '#3a3160' : pele);
+      elipse(ctx, mao[0], mao[1], 8.5, 8.5);
+      ctx.fill();
+      contorno(ctx, 'rgba(12,10,22,0.8)', 2.2);
+    }
   }
 
   _renderParteRig(fighter, tipo) {
@@ -1123,16 +1235,26 @@ export class CharacterRenderer {
     switch (tipo) {
       case 'costa': this._desenharCostas(c, cfg); break;
       case 'baseSombra': this._desenharBaseSombra(c); break;
-      case 'pernaEsq': this._desenharPernas(c, pal, armaduraId, corpo, pele, -1); break;
-      case 'pernaDir': this._desenharPernas(c, pal, armaduraId, corpo, pele, 1); break;
-      case 'bracoTras': this._desenharBracoTrasComArma(c, cfg); break;
+      case 'coxaEsq': this._desenharPernaParte(c, pal, armaduraId, corpo, pele, -1, 'coxa'); break;
+      case 'canelaEsq': this._desenharPernaParte(c, pal, armaduraId, corpo, pele, -1, 'canela'); break;
+      case 'coxaDir': this._desenharPernaParte(c, pal, armaduraId, corpo, pele, 1, 'coxa'); break;
+      case 'canelaDir': this._desenharPernaParte(c, pal, armaduraId, corpo, pele, 1, 'canela'); break;
+      case 'bracoTrasSup': this._desenharBracoParte(c, cfg, false, 'superior'); break;
+      case 'bracoTrasInf':
+        this._desenharBracoParte(c, cfg, false, 'inferior');
+        this._desenharArmaTras(c, cfg);
+        break;
       case 'tronco':
         this._desenharTorso(c, pal, armaduraId, pele, corpo, cfg.valquiria, cfg.poderCor);
         this._desenharFaixaEstilo(c, fighter);
         break;
       case 'cabeca': this._desenharCabecaCompleta(c, fighter, cfg); break;
       case 'capa': this._desenharCapa(c); break;
-      case 'bracoFrente': this._desenharBracoFrenteComArma(c, fighter, cfg); break;
+      case 'bracoFrenteSup': this._desenharBracoParte(c, cfg, true, 'superior'); break;
+      case 'bracoFrenteInf':
+        this._desenharBracoParte(c, cfg, true, 'inferior');
+        this._desenharArmaFrente(c, fighter, cfg);
+        break;
       case 'sigilo': this._desenharSigiloGolpe(c, fighter, cfg.poderCor); break;
       default: break;
     }
@@ -1149,17 +1271,22 @@ export class CharacterRenderer {
     const sombra = cfg.corpo === 'sombra';
     const rig = {
       costa: temCostas ? this._renderParteRig(fighter, 'costa') : null,
-      pernaEsq: this._renderParteRig(fighter, sombra ? 'baseSombra' : 'pernaEsq'),
-      pernaDir: sombra ? null : this._renderParteRig(fighter, 'pernaDir'),
-      bracoTras: this._renderParteRig(fighter, 'bracoTras'),
+      coxaEsq: this._renderParteRig(fighter, sombra ? 'baseSombra' : 'coxaEsq'),
+      canelaEsq: sombra ? null : this._renderParteRig(fighter, 'canelaEsq'),
+      coxaDir: sombra ? null : this._renderParteRig(fighter, 'coxaDir'),
+      canelaDir: sombra ? null : this._renderParteRig(fighter, 'canelaDir'),
+      bracoTras: this._renderParteRig(fighter, 'bracoTrasSup'),
+      antebracoTras: this._renderParteRig(fighter, 'bracoTrasInf'),
       tronco: this._renderParteRig(fighter, 'tronco'),
       cabeca: this._renderParteRig(fighter, 'cabeca'),
       capa: cfg.v1.capa ? this._renderParteRig(fighter, 'capa') : null,
-      bracoFrente: this._renderParteRig(fighter, 'bracoFrente'),
+      bracoFrente: this._renderParteRig(fighter, 'bracoFrenteSup'),
+      antebracoFrente: this._renderParteRig(fighter, 'bracoFrenteInf'),
       sigilo: fighter.golpe ? this._renderParteRig(fighter, 'sigilo') : null
     };
     this.rigCache.set(chave, rig);
-    if (this.rigCache.size > 24) {
+    // Cada rig tem 12 canvases: manter só os últimos lutadores limita a memória.
+    if (this.rigCache.size > 6) {
       const primeira = this.rigCache.keys().next().value;
       this.rigCache.delete(primeira);
     }
@@ -1911,6 +2038,28 @@ export class CharacterRenderer {
         ctx.lineTo(10, -183);
         ctx.stroke();
       }
+      // Nariz: focinho escuro no lobisomem e marquinha suave nas outras raças.
+      if (!osso && !mascara) {
+        if (pelo) {
+          ctx.fillStyle = escurecer(pele, 0.4);
+          elipse(ctx, 0, -149, 12, 9);
+          ctx.fill();
+          ctx.fillStyle = '#1b1210';
+          elipse(ctx, 0, -152, 6.5, 4.8);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          elipse(ctx, -2.4, -154, 1.7, 1.7);
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = hexA(escurecer(pele, 0.45), 0.6);
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-3, -158);
+          ctx.quadraticCurveTo(2, -153, 0, -150);
+          ctx.stroke();
+        }
+      }
       // boca
       if (mascara) {
         // faixa ninja cobrindo a parte de baixo do rosto
@@ -2417,7 +2566,7 @@ export class CharacterRenderer {
       return;
     }
 
-    // Rig: cada parte gira no próprio pivô (cabeça, tronco, braços, pernas, capa e costa).
+    // Rig: cada parte gira no próprio pivô. Joelhos e cotovelos herdam o giro do pai.
     const rig = silhouette <= 0.01 ? this._obterRig(fighter) : null;
     if (rig) {
       const ataque = Math.max(0, opts.ataque || 0);
@@ -2425,28 +2574,55 @@ export class CharacterRenderer {
       const ampAtaque = Math.min(1, ataque * 4);
       const passo = andando ? Math.sin(t * 16 + seed) : 0;
       const resp = Math.sin(t * 2.6 + seed);
+      // Fases do ataque: recua (vento), bate (golpe) e volta ao normal.
+      const fa = ataque > 0
+        ? Math.max(0, Math.min(1, opts.ataqueFase !== undefined ? opts.ataqueFase : 1 - ataque / 0.5))
+        : 0;
+      const vento = ataque > 0 ? Math.max(0, 1 - fa / 0.22) : 0;
+      const golpe = ataque > 0 ? (fa <= 0.22 ? 0 : (fa <= 0.62 ? (fa - 0.22) / 0.4 : Math.max(0, 1 - (fa - 0.62) / 0.38))) : 0;
+      const respRig = respira - vento * 3.4 * s;
       const ang = {
-        costa: Math.sin(t * 2.0 + seed) * 0.05 + passo * 0.12,
-        pernaEsq: -passo * 0.34,
-        pernaDir: passo * 0.34,
-        bracoTras: -passo * 0.3 + resp * 0.03,
-        tronco: resp * 0.018 + passo * 0.03 + ampAtaque * 0.06,
-        cabeca: -resp * 0.02 + Math.sin(t * 1.3 + seed) * 0.02 - ampAtaque * 0.03,
-        capa: Math.sin(t * 2.0 + seed + 0.7) * 0.06 - passo * 0.14,
-        bracoFrente: resp * 0.035 - passo * 0.24 + ampAtaque * (0.3 + Math.sin(t * 26) * 0.55),
+        costa: Math.sin(t * 2.0 + seed) * 0.05 + passo * 0.12 - golpe * 0.1,
+        coxaEsq: -passo * 0.44,
+        coxaDir: passo * 0.44,
+        canelaEsq: 0.08 + Math.max(0, passo) * 0.62,
+        canelaDir: 0.08 + Math.max(0, -passo) * 0.62,
+        bracoTras: -passo * 0.3 + resp * 0.03 - vento * 0.2 + golpe * 0.16,
+        antebracoTras: -0.18 - Math.max(0, -passo) * 0.25,
+        tronco: resp * 0.018 + passo * 0.03 - vento * 0.11 + golpe * 0.15,
+        cabeca: -resp * 0.02 + Math.sin(t * 1.3 + seed) * 0.02 + vento * 0.07 - golpe * 0.09,
+        capa: Math.sin(t * 2.0 + seed + 0.7) * 0.06 - passo * 0.14 + vento * 0.24 - golpe * 0.3,
+        bracoFrente: resp * 0.035 - passo * 0.24 + ampAtaque * (0.3 + Math.sin(t * 26) * 0.55) + vento * 0.18,
+        antebracoFrente: -0.2 - Math.max(0, passo) * 0.25 + ampAtaque * (0.12 - Math.sin(t * 26 + 1.0) * 0.3),
         sigilo: Math.sin(t * 2.2 + seed) * 0.08
       };
-      const ordem = ['costa', 'pernaEsq', 'pernaDir', 'bracoTras', 'tronco', 'cabeca', 'capa', 'bracoFrente', 'sigilo'];
+      // Pivôs filhos (joelho, cotovelo) giram junto com o pai.
+      const pais = {
+        canelaEsq: ['coxaEsq', 'canelaEsq'],
+        canelaDir: ['coxaDir', 'canelaDir'],
+        antebracoTras: ['bracoTras', 'antebracoTras'],
+        antebracoFrente: ['bracoFrente', 'antebracoFrente']
+      };
+      const pivoMundo = {};
+      const acharPivo = (nome) => {
+        if (pivoMundo[nome]) return pivoMundo[nome];
+        let p = PIVOS_RIG[nome];
+        const pai = pais[nome];
+        if (pai) p = girarPonto(PIVOS_RIG[pai[1]], PIVOS_RIG[pai[0]], ang[pai[0]] || 0);
+        pivoMundo[nome] = p;
+        return p;
+      };
+      const ordem = ['costa', 'coxaEsq', 'canelaEsq', 'coxaDir', 'canelaDir', 'bracoTras', 'antebracoTras', 'tronco', 'cabeca', 'capa', 'bracoFrente', 'antebracoFrente', 'sigilo'];
       ordem.forEach((nome) => {
-        this._desenharParteRig(ctx, rig[nome], PIVOS_RIG[nome], ang[nome] || 0, s, respira, flash);
+        this._desenharParteRig(ctx, rig[nome], acharPivo(nome), ang[nome] || 0, s, respRig, flash);
         if (nome === 'cabeca' && opts.expressao && opts.expressao !== 'normal' && silhouette < 0.55) {
           // A expressão acompanha a rotação e o pivô da cabeça.
-          const [px, py] = PIVOS_RIG.cabeca;
+          const [px, py] = pivoMundo.cabeca;
           ctx.save();
-          ctx.translate(px * s, py * s + respira);
+          ctx.translate(px * s, py * s + respRig);
           ctx.rotate(ang.cabeca);
-          ctx.translate(-px * s, -py * s - respira);
-          this._desenharExpressao(ctx, fighter, s, opts.expressao, t, opts.corOlhar || cor, respira);
+          ctx.translate(-px * s, -py * s - respRig);
+          this._desenharExpressao(ctx, fighter, s, opts.expressao, t, opts.corOlhar || cor, respRig);
           ctx.restore();
         }
       });
@@ -2500,32 +2676,107 @@ export class CharacterRenderer {
     const cor = corOlhar || '#ffd76a';
     const y0 = respira || 0;
     const olhosY = -167 * s + y0;
+    const traco = cfg.corpo === 'osso' || cfg.corpo === 'sombra';
+    // Olhos acesos na cor do poder (raiva, ataque e vitória dos corpos especiais).
+    const olhosBrilhantes = () => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      [-19, 19].forEach((dx) => {
+        const x = dx * s;
+        const g = ctx.createRadialGradient(x, olhosY, 0.5, x, olhosY, 17 * s);
+        g.addColorStop(0, hexA(cor, 0.95));
+        g.addColorStop(0.45, hexA(cor, 0.55));
+        g.addColorStop(1, hexA(cor, 0));
+        ctx.fillStyle = g;
+        elipse(ctx, x, olhosY, 17 * s, 15 * s);
+        ctx.fill();
+      });
+      ctx.restore();
+      [-19, 19].forEach((dx) => {
+        ctx.fillStyle = cor;
+        elipse(ctx, dx * s, olhosY + 1 * s, 6.5 * s, 8.5 * s);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        elipse(ctx, (dx - 3) * s, olhosY - 4 * s, 2.4 * s, 2.8 * s);
+        ctx.fill();
+      });
+    };
     ctx.save();
-    // brilho dos olhos na cor do poder
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    [-19, 19].forEach((dx) => {
-      const x = dx * s;
-      const g = ctx.createRadialGradient(x, olhosY, 0.5, x, olhosY, 17 * s);
-      g.addColorStop(0, hexA(cor, 0.95));
-      g.addColorStop(0.45, hexA(cor, 0.55));
-      g.addColorStop(1, hexA(cor, 0));
-      ctx.fillStyle = g;
-      elipse(ctx, x, olhosY, 17 * s, 15 * s);
-      ctx.fill();
-    });
-    ctx.restore();
-    // íris acesa
-    [-19, 19].forEach((dx) => {
-      ctx.fillStyle = cor;
-      elipse(ctx, dx * s, olhosY + 1 * s, 6.5 * s, 8.5 * s);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      elipse(ctx, (dx - 3) * s, olhosY - 4 * s, 2.4 * s, 2.8 * s);
-      ctx.fill();
-    });
-    // sobrancelhas fechadas de raiva (bem inclinadas e grossas)
-    if (!cfg.mascara && cfg.corpo !== 'osso' && cfg.corpo !== 'sombra') {
+    if (expressao === 'dano') {
+      // Dano: olhos apertados em "> <", sobrancelhas erguidas e boca de grito.
+      if (!traco) {
+        ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+        ctx.lineWidth = 5 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-30 * s, olhosY - 9 * s);
+        ctx.lineTo(-11 * s, olhosY);
+        ctx.lineTo(-30 * s, olhosY + 9 * s);
+        ctx.moveTo(30 * s, olhosY - 9 * s);
+        ctx.lineTo(11 * s, olhosY);
+        ctx.lineTo(30 * s, olhosY + 9 * s);
+        ctx.stroke();
+        if (!cfg.mascara) {
+          ctx.lineWidth = 4.2 * s;
+          ctx.beginPath();
+          ctx.moveTo(-34 * s, olhosY - 24 * s);
+          ctx.lineTo(-10 * s, olhosY - 17 * s);
+          ctx.moveTo(34 * s, olhosY - 24 * s);
+          ctx.lineTo(10 * s, olhosY - 17 * s);
+          ctx.stroke();
+        }
+      } else {
+        olhosBrilhantes();
+      }
+      if (!cfg.mascara) {
+        ctx.fillStyle = '#3a1218';
+        elipse(ctx, 0, -141 * s + y0, 11 * s, 12 * s);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+        ctx.lineWidth = 2.4 * s;
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (expressao === 'vitoria') {
+      if (!traco && !cfg.mascara) {
+        // Vitória: olhos em arco feliz, bochechas rosadas e sorrisão.
+        ctx.fillStyle = 'rgba(255, 120, 140, 0.35)';
+        elipse(ctx, -31 * s, -150 * s + y0, 10 * s, 6 * s);
+        ctx.fill();
+        elipse(ctx, 31 * s, -150 * s + y0, 10 * s, 6 * s);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+        ctx.lineWidth = 5 * s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-31 * s, olhosY + 2 * s);
+        ctx.quadraticCurveTo(-19 * s, olhosY - 12 * s, -7 * s, olhosY + 2 * s);
+        ctx.moveTo(7 * s, olhosY + 2 * s);
+        ctx.quadraticCurveTo(19 * s, olhosY - 12 * s, 31 * s, olhosY + 2 * s);
+        ctx.stroke();
+        ctx.fillStyle = '#3a1218';
+        ctx.beginPath();
+        ctx.moveTo(-15 * s, -151 * s + y0);
+        ctx.quadraticCurveTo(0, -128 * s + y0, 15 * s, -151 * s + y0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(18,10,14,0.95)';
+        ctx.lineWidth = 2.4 * s;
+        ctx.stroke();
+        ctx.fillStyle = '#fff8e6';
+        rr(ctx, -11 * s, -150 * s + y0, 22 * s, 4.6 * s, 2 * s);
+        ctx.fill();
+      } else {
+        olhosBrilhantes();
+      }
+      ctx.restore();
+      return;
+    }
+    // Raiva / ataque: olhos acesos, sobrancelhas fechadas e boca aberta no golpe.
+    olhosBrilhantes();
+    if (!cfg.mascara && !traco) {
       ctx.strokeStyle = 'rgba(18,10,14,0.95)';
       ctx.lineWidth = 5.6 * s;
       ctx.lineCap = 'round';
@@ -2536,7 +2787,6 @@ export class CharacterRenderer {
       ctx.lineTo(8 * s, -179 * s + y0);
       ctx.stroke();
     }
-    // boca aberta ao atacar
     if (expressao === 'ataque' && !cfg.mascara) {
       const abre = 1 + Math.sin(t * 34) * 0.18;
       ctx.fillStyle = '#3a1218';

@@ -67,7 +67,7 @@ function criarAtor(x, y, dir) {
   return {
     x, y, dir, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0, flash: 0,
     pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0,
-    dash: null, ataque: 0
+    dash: null, ataque: 0, ataqueDur: 0.5
   };
 }
 
@@ -305,6 +305,7 @@ function aoEventoCombate(ev) {
       const f = ev.side === 'campeao' ? jogo.campeao : jogo.desafiante;
       const dir = alvo.x > atacante.x ? 1 : -1;
       atacante.ataque = 0.5;
+      atacante.ataqueDur = 0.5;
       if (ev.distancia || armaDistancia(f)) {
         // À distância: recua um pouco para preparar o tiro e dispara o projétil.
         atacante.lungeAlvo = -dir * 18;
@@ -368,7 +369,7 @@ function aoEventoCombate(ev) {
       const golpe = ev.golpe || { id: 'explosao', cor: '#ffb454', nome: 'Especial', icone: '💥' };
       vfx.especial(golpe.id, orig, dest, golpe.cor);
       audio.especial();
-      if (c) c.ataque = 0.9;
+      if (c) { c.ataque = 0.9; c.ataqueDur = 0.9; }
       if (c && al && !c.dash && golpe.id === 'eclipse') {
         // Eclipse das Almas: a Valquíria atravessa a arena até o alvo antes do golpe.
         const hA = alturaDoLado(ev.side);
@@ -679,8 +680,10 @@ function renderizar() {
     ctx.restore();
 
     const morta = a.pose === 'morta';
-    // Expressões: raiva durante a luta, boca aberta ao atacar, olhos na cor do poder.
-    const expressao = morta ? 'normal' : (jogo.fase === 'BATALHA' ? (a.ataque > 0 ? 'ataque' : 'raiva') : 'normal');
+    // Expressões: raiva na luta, dano ao levar golpe, ataque ao bater e vitória ao vencer.
+    const expressao = morta ? 'normal'
+      : (jogo.fase === 'VITORIA' ? 'vitoria'
+        : (jogo.fase === 'BATALHA' ? (a.flash > 0.25 ? 'dano' : (a.ataque > 0 ? 'ataque' : 'raiva')) : 'normal'));
     chars.draw(ctx, f, cx, a.y, hpx, {
       t: jogo.tempo,
       seed: i * 1.7 + 0.4,
@@ -692,6 +695,7 @@ function renderizar() {
       pose: morta ? 'dead' : (a.pose === 'celebrar' ? 'idle' : 'idle'),
       expressao,
       ataque: a.ataque || 0,
+      ataqueFase: a.ataque > 0 ? 1 - a.ataque / (a.ataqueDur || 0.5) : 0,
       andando: !!a.dash,
       corOlhar: corPoder(f),
       // o perdedor cai para dentro da arena, ficando visível na câmera de vitória
