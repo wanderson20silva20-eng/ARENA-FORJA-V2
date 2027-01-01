@@ -2067,18 +2067,22 @@ export class CharacterRenderer {
           return;
         }
         ctx.fillStyle = '#14101f';
-        elipse(ctx, dx, -168, 12, 15);
+        elipse(ctx, dx, -168, 14, 17);
         ctx.fill();
-        brilho(ctx, corOlho, 12);
+        brilho(ctx, corOlho, 13);
         ctx.fillStyle = corOlho;
-        elipse(ctx, dx, -167, 8, 11);
+        elipse(ctx, dx, -167, 9, 12);
         ctx.fill();
         semBrilho(ctx);
         ctx.fillStyle = '#14101f';
-        elipse(ctx, dx, -166, 3.6, 7);
+        elipse(ctx, dx, -166, 4.2, 8);
         ctx.fill();
+        // brilho anime (sparkle)
         ctx.fillStyle = '#ffffff';
-        elipse(ctx, dx - 4, -174, 3.4, 4.2);
+        elipse(ctx, dx - 5, -175, 3.8, 4.6);
+        ctx.fill();
+        ctx.fillStyle = hexA('#ffffff', 0.7);
+        elipse(ctx, dx + 4, -162, 1.6, 2.0);
         ctx.fill();
       };
       olho(-19);
