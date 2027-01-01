@@ -1,6 +1,7 @@
 // Compositor Modular 2.5D Chibi.
 // Desenha cada lutador em camadas de alta resolução (Canvas offscreen com cache):
 // asas/cauda -> pernas -> braço de trás -> armadura/torso -> cabeça -> braço da frente -> armas.
+// Volume 2.5D: luz/sombra assada no sprite e camada escura deslocada atrás (espessura).
 // Também aceita PNGs opcionais via assets/manifest.json (sem quebrar se faltarem).
 
 import { ARMADURAS_VISUAL } from '../data/catalog.js';
@@ -946,6 +947,49 @@ export class CharacterRenderer {
     c.lineJoin = 'round';
     c.lineCap = 'round';
     this._desenharCorpo(c, fighter);
+    this._aplicarVolume(c);
+    this.cache.set(chave, canvas);
+    if (this.cache.size > this.limiteCache) {
+      const primeira = this.cache.keys().next().value;
+      this.cache.delete(primeira);
+    }
+    return canvas;
+  }
+
+  // Luz quente à esquerda e sombra à direita/embaixo: dá volume ao sprite sem custo por quadro.
+  _aplicarVolume(c) {
+    c.save();
+    c.globalCompositeOperation = 'source-atop';
+    const g = c.createLinearGradient(-150, 0, 150, 0);
+    g.addColorStop(0, 'rgba(255, 238, 205, 0.2)');
+    g.addColorStop(0.22, 'rgba(255, 238, 205, 0.05)');
+    g.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+    g.addColorStop(0.82, 'rgba(14, 8, 30, 0.14)');
+    g.addColorStop(1, 'rgba(14, 8, 30, 0.4)');
+    c.fillStyle = g;
+    c.fillRect(-AX, -AY, CW, CH);
+    const gv = c.createLinearGradient(0, -AY, 0, 0);
+    gv.addColorStop(0, 'rgba(14, 8, 30, 0)');
+    gv.addColorStop(0.72, 'rgba(14, 8, 30, 0)');
+    gv.addColorStop(1, 'rgba(14, 8, 30, 0.3)');
+    c.fillStyle = gv;
+    c.fillRect(-AX, -AY, CW, CH);
+    c.restore();
+  }
+
+  // Camada escura deslocada atrás do sprite: simula a espessura do corpo (efeito 2.5D).
+  _obterSpriteVolume(fighter) {
+    const chave = `vol|${this._chave(fighter)}`;
+    if (this.cache.has(chave)) return this.cache.get(chave);
+    const spr = this._obterSprite(fighter);
+    const canvas = document.createElement('canvas');
+    canvas.width = spr.width;
+    canvas.height = spr.height;
+    const c = canvas.getContext('2d');
+    c.drawImage(spr, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = 'rgba(16, 9, 32, 0.96)';
+    c.fillRect(0, 0, canvas.width, canvas.height);
     this.cache.set(chave, canvas);
     if (this.cache.size > this.limiteCache) {
       const primeira = this.cache.keys().next().value;
@@ -2145,6 +2189,7 @@ export class CharacterRenderer {
     const jump = opts.jump || 0;
     const seed = opts.seed || 0;
     const respira = opts.pose === 'dead' ? 0 : Math.sin(t * 2.6 + seed) * 2.0 * s;
+    const balanco = opts.pose === 'dead' ? 0 : Math.sin(t * 1.9 + seed) * 0.014;
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -2152,7 +2197,7 @@ export class CharacterRenderer {
     if (opts.pose === 'dead') {
       ctx.rotate((opts.deadRot !== undefined ? opts.deadRot : 1.4));
     } else {
-      ctx.rotate(tilt);
+      ctx.rotate(tilt + balanco);
     }
     const dx = -AX * s;
     const dy = -AY * s + respira;
@@ -2170,6 +2215,15 @@ export class CharacterRenderer {
     }
 
     const spr = this._obterSprite(fighter);
+
+    // Espessura 2.5D: cópia escura atrás, deslocada na direção oposta à luz.
+    if (silhouette < 0.55) {
+      const esp = 5.5 * s;
+      ctx.save();
+      ctx.globalAlpha = alpha * (1 - silhouette) * 0.92;
+      ctx.drawImage(this._obterSpriteVolume(fighter), dx + esp, dy - esp * 0.35, w, h);
+      ctx.restore();
+    }
 
     if (silhouette > 0.01 || flash > 0.01) {
       const tc = this.tmp.getContext('2d');
@@ -2282,6 +2336,7 @@ export class CharacterRenderer {
       c.translate(tamanho / 2, tamanho * 0.56);
       c.scale(s, s);
       c.translate(0, 158);
+      c.drawImage(this._obterSpriteVolume(fighter), -AX + 10, -AY - 3, CW, CH);
       c.drawImage(spr, -AX, -AY, CW, CH);
       c.restore();
     }
