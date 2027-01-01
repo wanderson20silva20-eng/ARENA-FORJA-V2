@@ -44,6 +44,8 @@ export class ForgeController {
     this.linhasGrade = [];
     this.falaTerminou = true; // a fala atual da Forja já terminou?
     this.falou = false;       // a voz realmente falou (true) ou só mostrou o texto (false)?
+    this.falaFimRelogio = 0;  // relógio da etapa quando a fala terminou (pausa conta a partir daqui)
+    this.falaToken = 0;       // invalida callbacks de falas de sessões antigas
   }
 
   _mostrarEl() {
@@ -55,12 +57,14 @@ export class ForgeController {
     this.sessao = null;
     this.fase = 'ocioso';
     this.falaTerminou = true;
+    this.falaFimRelogio = 0;
+    this.falaToken += 1;
   }
 
   _falar(texto, aoTerminar) {
     if (!texto) {
       if (typeof aoTerminar === 'function') aoTerminar(false);
-      return;
+      return Promise.resolve(false);
     }
     if (this.falaEl) {
       this.falaEl.textContent = texto;
@@ -68,8 +72,11 @@ export class ForgeController {
       void this.falaEl.offsetWidth;
       this.falaEl.classList.add('pulsar');
     }
-    if (this.cb.onFala) this.cb.onFala(texto, aoTerminar);
-    else if (typeof aoTerminar === 'function') aoTerminar(false);
+    let resultado = null;
+    if (this.cb.onFala) resultado = this.cb.onFala(texto, aoTerminar);
+    if (resultado && typeof resultado.then === 'function') return resultado;
+    if (typeof aoTerminar === 'function') aoTerminar(false);
+    return Promise.resolve(false);
   }
 
   iniciar(sessao, campeao) {
@@ -81,6 +88,8 @@ export class ForgeController {
     this.candidato = null;
     this.falaTerminou = true;
     this.falou = false;
+    this.falaFimRelogio = 0;
+    this.falaToken += 1;
     this._mostrarEl();
     this.placaQuem.textContent = `@${sessao.username}`;
 
@@ -162,10 +171,11 @@ export class ForgeController {
     }
 
     if (this.fase === 'pausa') {
-      // Avança quando a fala termina (+ ~250ms) ou, sem voz, após uma pausa curta.
-      // O limite de segurança de 4s evita travar se o navegador não disparar onend.
-      const esperaMin = this.falou ? 0.25 : 0.8;
-      const pronto = (this.falaTerminou && this.relogio >= esperaMin) || this.relogio >= 4.2;
+      // Avança só depois que a Promise da fala resolve e a pausa mínima conta a partir do fim.
+      // A pausa maior dá folga para o motor de voz do Android terminar de soar o último som.
+      const pausaMin = this.falou ? 0.45 : 0.95;
+      const desdeFim = this.falaTerminou ? this.relogio - this.falaFimRelogio : -1;
+      const pronto = (this.falaTerminou && desdeFim >= pausaMin) || this.relogio >= 12;
       if (pronto) {
         if (this.indice + 1 >= CATEGORIAS.length) {
           this._finalizar();
@@ -250,15 +260,22 @@ export class ForgeController {
     if (this.audio) this.audio.martelo();
     if (this.cb.onTravar) this.cb.onTravar(cat.id, resultado);
 
-    this.falaTerminou = false;
-    this.falou = false;
-    this._falar(frase, (falou) => {
-      this.falaTerminou = true;
-      this.falou = !!falou;
-    });
-
     this.fase = 'pausa';
     this.relogio = 0;
+    this.falaTerminou = false;
+    this.falou = false;
+    this.falaFimRelogio = 0;
+    this.falaToken += 1;
+    const token = this.falaToken;
+    const concluir = (falou) => {
+      if (token !== this.falaToken || this.falaTerminou) return;
+      this.falaTerminou = true;
+      this.falou = !!falou;
+      this.falaFimRelogio = this.relogio;
+    };
+    const p = this._falar(frase, concluir);
+    // Aguarda explicitamente a Promise do fim da fala (utterance.onend), não só o callback.
+    this.falaPromise = Promise.resolve(p).then((falou) => concluir(falou), () => concluir(false));
   }
 
   _finalizar() {
@@ -276,6 +293,8 @@ export class ForgeController {
     this.relogio = 0;
     this.falaTerminou = true;
     this.falou = false;
+    this.falaFimRelogio = 0;
+    this.falaToken += 1;
     if (this.audio && typeof this.audio.pararFala === 'function') this.audio.pararFala();
     this.revelacao.classList.add('oculto');
     for (let i = 0; i < CATEGORIAS.length; i += 1) {

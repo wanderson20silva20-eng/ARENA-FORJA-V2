@@ -151,52 +151,75 @@ class MotorAudio {
     } catch (e) { this.voz = null; }
   }
 
-  // fala(texto, { aoTerminar, timeoutMs, protegida })
+  // fala(texto, { aoTerminar, timeoutMs, protegida }) -> Promise<boolean>
   // - protegida: usada na Forja; não chama cancel() e não pode ser interrompida.
   // - aoTerminar(falou): chamada no onend/onerror ou no timeout de segurança.
+  // - Retorna uma Promise que resolve com true (falou) ou false.
   falar(texto, opcoes = {}) {
     const { aoTerminar = null, timeoutMs = 0, protegida = false } = opcoes || {};
     let finalizado = false;
     let relogio = 0;
+    let pisoRelogio = 0;
+    let resolveFn = null;
+    const promessa = new Promise((res) => { resolveFn = res; });
     const terminar = (falou) => {
       if (finalizado) return;
       finalizado = true;
       if (relogio) clearTimeout(relogio);
+      if (pisoRelogio) clearTimeout(pisoRelogio);
       if (protegida) this.protegida = false;
       if (typeof aoTerminar === 'function') {
         try { aoTerminar(falou); } catch (e) { /* silencioso */ }
       }
+      if (resolveFn) resolveFn(falou);
     };
-    if (!this.vozOn || !texto) { terminar(false); return; }
+    if (!this.vozOn || !texto) { terminar(false); return promessa; }
     try {
-      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) { terminar(false); return; }
+      if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) { terminar(false); return promessa; }
       // Fala da Forja em andamento: outra fala não pode cortá-la.
-      if (this.protegida) { terminar(false); return; }
+      if (this.protegida) { terminar(false); return promessa; }
       const agora = Date.now();
-      if (!protegida && agora - this.ultimaFala < 900) { terminar(false); return; }
+      if (!protegida && agora - this.ultimaFala < 900) { terminar(false); return promessa; }
       this.ultimaFala = agora;
       this._carregarVoz();
-      const u = new window.SpeechSynthesisUtterance(String(texto));
+      const textoStr = String(texto);
+      const u = new window.SpeechSynthesisUtterance(textoStr);
       u.lang = 'pt-BR';
       u.rate = 1.12;
       u.pitch = 0.92;
       u.volume = 0.9;
       if (this.voz) u.voice = this.voz;
-      const acabar = () => terminar(true);
+      // Piso de duração: no Android/Chrome o motor demora para começar e o onend
+      // às vezes dispara antes do fim real. Só liberamos a próxima fala depois do piso.
+      const inicioReal = Date.now();
+      const pisoMs = protegida ? 700 + textoStr.length * 105 : 0;
+      const limiteMs = protegida ? Math.max(timeoutMs, pisoMs + 2500) : timeoutMs;
+      const acabar = () => {
+        if (finalizado) return;
+        const decorrido = Date.now() - inicioReal;
+        if (pisoMs > 0 && decorrido < pisoMs) {
+          if (!pisoRelogio) {
+            pisoRelogio = setTimeout(() => { pisoRelogio = 0; terminar(true); }, pisoMs - decorrido);
+          }
+          return;
+        }
+        terminar(true);
+      };
       u.onend = acabar;
-      u.onerror = acabar;
+      u.onerror = () => { if (!pisoRelogio) terminar(protegida ? false : true); };
       if (protegida) {
         this.protegida = true;
       } else {
         window.speechSynthesis.cancel();
       }
       window.speechSynthesis.speak(u);
-      if (timeoutMs > 0) {
-        relogio = setTimeout(() => terminar(true), timeoutMs);
+      if (limiteMs > 0) {
+        relogio = setTimeout(() => terminar(true), limiteMs);
       }
     } catch (e) {
       terminar(false);
     }
+    return promessa;
   }
 
   pararFala() {

@@ -27,7 +27,8 @@ export class HudController {
     this.filaRef = null;
     this.filaIndice = 0;
     this.timerFila = 0;
-    this.intervaloFila = 3.5; // segundos por jogador no cartão flutuante
+    this.intervaloFila = 4; // segundos REAIS por jogador no cartão flutuante
+    this.proximaTrocaFila = 0;
     this.ultimoEstado = '';
     this._montarCards();
   }
@@ -154,6 +155,7 @@ export class HudController {
     this.filaRef = fila;
     this.filaIndice = 0;
     this.timerFila = 0;
+    this.proximaTrocaFila = Date.now() + this.intervaloFila * 1000;
     this.atualizarFila();
   }
 
@@ -239,13 +241,17 @@ export class HudController {
     if (this.visivel && this.filaRef) {
       const itens = this.filaRef.todos();
       if (itens.length > 1) {
-        this.timerFila += dt;
-        if (this.timerFila >= this.intervaloFila) {
-          this.timerFila = 0;
+        // Relógio real (Date.now): hitstop, pausas e quedas de FPS não aceleram a troca.
+        const agora = Date.now();
+        if (!this.proximaTrocaFila) this.proximaTrocaFila = agora + this.intervaloFila * 1000;
+        if (agora >= this.proximaTrocaFila) {
+          this.proximaTrocaFila = agora + this.intervaloFila * 1000;
           // Ordem crescente e natural: 1º -> 2º -> 3º -> ... -> 1º
           this.filaIndice = (this.filaIndice + 1) % itens.length;
           this._desenharFilaFlutuante(itens);
         }
+      } else {
+        this.proximaTrocaFila = 0;
       }
     }
   }

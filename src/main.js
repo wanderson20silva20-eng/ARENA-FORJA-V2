@@ -135,9 +135,9 @@ const forja = new ForgeController({
       vfx.corte(270, 540, -0.3, '#ffe9a8', 0.85);
       vfx.impacto(270, 548, '#fff2b0', 0.7);
     },
-    // A fala da Forja é protegida: não é cortada e a etapa só avança quando ela termina.
+    // A fala da Forja é protegida: não é cortada e a etapa só avança quando a Promise resolve.
     onFala: (texto, aoTerminar) => {
-      audio.falar(texto, { protegida: true, timeoutMs: 4000, aoTerminar });
+      return audio.falar(texto, { protegida: true, timeoutMs: 4000, aoTerminar });
     },
     onCompleto: (sessao, lutador) => {
       jogo.desafiante = lutador;
@@ -189,6 +189,9 @@ function iniciarForja() {
   vfx.limpar();
   arena.definirModo('forja');
   hud.ocultar();
+  // Encerra a fala da fase anterior antes de a Forja começar (evita corte no meio pelo novo speak).
+  audio.pararFala();
+  audio.ultimaFala = 0;
   mostrarVS(false);
   document.getElementById('vitoria').classList.add('oculto');
   jogo.cam.alvoZoom = 1;
@@ -310,14 +313,14 @@ function aoEventoCombate(ev) {
         });
         audio.corte();
       } else {
-        // Corpo a corpo: dash rápido até encostar na frente do oponente.
+        // Corpo a corpo: dash longo atravessando a arena até encostar no oponente.
         const hA = alturaDoLado(ev.side);
         const hD = alturaDoLado(ev.alvo);
         const gap = Math.abs(alvo.x - atacante.x);
-        const encosto = 26 + (hA + hD) * 0.12;
+        const encosto = 10 + (hA + hD) * 0.05; // sobreposição leve das silhuetas: contato visível
         const dist = Math.max(18, gap - encosto);
         atacante.lungeAlvo = 0;
-        atacante.dash = { dir, dist, t: 0, dur: 0.3, retorno: 0.36, volta: false };
+        atacante.dash = { dir, dist, t: 0, dur: 0.3, retorno: 0.38, volta: false };
         audio.corte();
       }
       break;
@@ -362,7 +365,17 @@ function aoEventoCombate(ev) {
       vfx.especial(golpe.id, orig, dest, golpe.cor);
       audio.especial();
       if (c) c.ataque = 0.9;
-      if (c && al && !c.dash) c.lungeAlvo = al.x > c.x ? 30 : -30;
+      if (c && al && !c.dash && golpe.id === 'eclipse') {
+        // Eclipse das Almas: a Valquíria atravessa a arena até o alvo antes do golpe.
+        const hA = alturaDoLado(ev.side);
+        const hD = alturaDoLado(ev.alvo);
+        const gap = Math.abs(al.x - c.x);
+        const dir = al.x > c.x ? 1 : -1;
+        const encosto = 10 + (hA + hD) * 0.05;
+        const dist = Math.max(18, gap - encosto);
+        c.lungeAlvo = 0;
+        c.dash = { dir, dist, t: 0, dur: 0.52, retorno: 0.42, volta: false };
+      } else if (c && al && !c.dash) c.lungeAlvo = al.x > c.x ? 30 : -30;
       jogo.cam.shake = Math.max(jogo.cam.shake, 7);
       arena.incentivar(0.5);
       hud.narrar(`${golpe.icone} ${golpe.nome}!`, 2200);
@@ -446,6 +459,13 @@ function visualGolpe(ev) {
 function visualGolpeEspecial(ev) {
   const alvo = jogo.atores[ev.alvo];
   if (!alvo) return;
+  const atacanteEsp = ev.side ? jogo.atores[ev.side] : null;
+  if (atacanteEsp && atacanteEsp.dash) {
+    // Eclipse: chegou ao contato, agora volta ao pedestal.
+    atacanteEsp.dash.volta = true;
+    atacanteEsp.dash.t = 0;
+    atacanteEsp.lungeAlvo = 0;
+  }
   const h = alturaDoLado(ev.alvo);
   const dir = alvo.x >= 270 ? 1 : -1;
   const cy = alvo.y - h * 0.55;
@@ -560,9 +580,9 @@ function atualizarAtores(dt) {
       const d = a.dash;
       d.t += dt;
       if (!d.volta) {
-        // Ida: dash rápido (ease-out) até encostar na frente do oponente.
+        // Ida: dash visível atravessando a arena (ease-in-out) até encostar no oponente.
         const prog = Math.min(1, d.t / d.dur);
-        const ease = 1 - Math.pow(1 - prog, 3);
+        const ease = prog * prog * (3 - 2 * prog);
         a.lunge = d.dir * d.dist * ease;
         if (d.t > d.dur + 0.35) { d.volta = true; d.t = 0; } // segurança
       } else {
@@ -623,7 +643,7 @@ function atualizar(dt, dtReal) {
   if (jogo.fase === 'FORJA') {
     forja.atualizar(dt);
   } else if (jogo.fase === 'INTRO_VS') {
-    if (jogo.tempoFase > 1.7) mostrarVS(false);
+    if (jogo.tempoFase > 1.25) mostrarVS(false);
     if (jogo.tempoFase >= 2.35) iniciarBatalha();
   } else if (jogo.fase === 'BATALHA') {
     if (jogo.combate) {
