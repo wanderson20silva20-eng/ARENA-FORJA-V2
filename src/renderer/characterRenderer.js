@@ -1096,7 +1096,7 @@ export class CharacterRenderer {
     } else if (armasTipo === 'besta') {
       ctx.save();
       ctx.translate(-40, -92);
-      ctx.scale(1.32, 1.32);
+      ctx.scale(1.0, 1.0);
       desenharBesta(ctx, poderCor);
       ctx.restore();
     } else if (armasTipo === 'escudo') {
@@ -1405,7 +1405,7 @@ export class CharacterRenderer {
     } else if (armasTipo === 'besta') {
       ctx.save();
       ctx.translate(-40, -92);
-      ctx.scale(1.32, 1.32);
+      ctx.scale(1.0, 1.0);
       desenharBesta(ctx, poderCor);
       ctx.restore();
     } else if (armasTipo === 'escudo') {
