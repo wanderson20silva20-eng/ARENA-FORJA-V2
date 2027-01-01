@@ -1194,37 +1194,48 @@ export class CharacterRenderer {
     const b = parte === 'superior' ? cotovelo : mao;
     ctx.save();
     ctx.lineCap = 'round';
-    // contorno escuro
-    ctx.strokeStyle = 'rgba(12,10,22,0.9)';
-    ctx.lineWidth = 19;
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.stroke();
-    // volume: gradiente perpendicular ao osso (luz vinda de cima-esquerda)
     const dx = b[0] - a[0];
     const dy = b[1] - a[1];
     const len = Math.hypot(dx, dy) || 1;
     const nx = -dy / len;
     const ny = dx / len;
+    // Largura afunilada: mais grosso no ombro, mais fino na mão (menos “tubo”).
+    const w0 = (parte === 'superior' ? 10 : 8) * (osso ? 0.85 : 1);
+    const w1 = (parte === 'superior' ? 7.5 : 5.5) * (osso ? 0.85 : 1);
+    const p0a = [a[0] + nx * w0, a[1] + ny * w0];
+    const p0b = [a[0] - nx * w0, a[1] - ny * w0];
+    const p1a = [b[0] + nx * w1, b[1] + ny * w1];
+    const p1b = [b[0] - nx * w1, b[1] - ny * w1];
+    // contorno
+    ctx.fillStyle = 'rgba(12,10,22,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(p0a[0], p0a[1]);
+    ctx.lineTo(p0b[0], p0b[1]);
+    ctx.lineTo(p1b[0], p1b[1]);
+    ctx.lineTo(p1a[0], p1a[1]);
+    ctx.closePath();
+    ctx.fill();
+    // volume: gradiente perpendicular ao osso
     const mx = (a[0] + b[0]) / 2;
     const my = (a[1] + b[1]) / 2;
-    const grad = ctx.createLinearGradient(mx - nx * 9, my - ny * 9, mx + nx * 9, my + ny * 9);
+    const grad = ctx.createLinearGradient(mx - nx * w0, my - ny * w0, mx + nx * w0, my + ny * w0);
     grad.addColorStop(0, clarear(corManga, 0.22));
-    grad.addColorStop(0.55, corManga);
+    grad.addColorStop(0.5, corManga);
     grad.addColorStop(1, escurecer(corManga, 0.32));
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 15;
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.stroke();
+    ctx.moveTo(p0a[0] - nx * 1.2, p0a[1] - ny * 1.2);
+    ctx.lineTo(p0b[0] + nx * 1.2, p0b[1] + ny * 1.2);
+    ctx.lineTo(p1b[0] + nx * 1.2, p1b[1] + ny * 1.2);
+    ctx.lineTo(p1a[0] - nx * 1.2, p1a[1] - ny * 1.2);
+    ctx.closePath();
+    ctx.fill();
     // filete de luz especular
-    ctx.strokeStyle = hexA('#ffffff', 0.22);
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = hexA('#ffffff', 0.26);
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(a[0] + nx * 4, a[1] + ny * 4);
-    ctx.lineTo(b[0] + nx * 4, b[1] + ny * 4);
+    ctx.moveTo(p0a[0] - nx * 0.6, p0a[1] - ny * 0.6);
+    ctx.lineTo(p1a[0] - nx * 0.6, p1a[1] - ny * 0.6);
     ctx.stroke();
     ctx.restore();
     if (parte === 'inferior') {
@@ -1926,12 +1937,16 @@ export class CharacterRenderer {
 
     // Volume facial (bochecha iluminada e queixo em sombra)
     if (!osso && !sombra) {
-      ctx.fillStyle = hexA('#ffffff', 0.16);
+      ctx.fillStyle = hexA('#ffffff', 0.18);
       elipse(ctx, -18, -184, 18, 12, -0.3);
       ctx.fill();
-      ctx.fillStyle = hexA('#000000', 0.12);
-      elipse(ctx, 0, -136, 30, 10);
-      ctx.fill();
+      // Luz de contorno (rim light) na cabeça: mais volume, menos “bola lisa”.
+      ctx.strokeStyle = hexA('#ffffff', 0.2);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(-12, -182, 34, 30, -0.35, Math.PI * 1.05, Math.PI * 1.85);
+      ctx.stroke();
+      // Sombra de queixo removida: parecia barba em personagens femininos.
     }
 
     // Cabelo da frente / topo
