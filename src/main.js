@@ -12,7 +12,7 @@ import { Combate } from './core/combat.js';
 import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js?v=17';
-import { CharacterRenderer } from './renderer/characterRenderer.js?v=16';
+import { CharacterRenderer } from './renderer/characterRenderer.js?v=17';
 import { VfxRenderer } from './renderer/vfxRenderer.js?v=17';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';
@@ -71,7 +71,7 @@ function criarAtor(x, y, dir) {
   return {
     x, y, dir, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0, flash: 0,
     pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0,
-    dash: null, ataque: 0, ataqueDur: 0.5
+    dash: null, ataque: 0, ataqueDur: 0.5, especial: 0, esquiva: 0, hitDir: 1
   };
 }
 
@@ -241,11 +241,11 @@ function iniciarIntroVS() {
 
   Object.assign(jogo.atores.campeao, {
     x: 150, y: CHAO_BATALHA, dir: 1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0.35, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0
+    flash: 0.35, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0, especial: 0, esquiva: 0
   });
   Object.assign(jogo.atores.desafiante, {
     x: 390, y: CHAO_BATALHA, dir: -1, lunge: 0, lungeAlvo: 0, tilt: 0, tiltAlvo: 0,
-    flash: 0.5, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0
+    flash: 0.5, pose: 'idle', jump: 0, silhouette: 0, silhouetteAlvo: 0, dash: null, ataque: 0, especial: 0, esquiva: 0
   });
 
   mostrarVS(true);
@@ -275,6 +275,8 @@ function iniciarBatalha() {
     a.pose = 'idle';
     a.dash = null;
     a.ataque = 0;
+    a.especial = 0;
+    a.esquiva = 0;
     a.lunge = 0;
     a.lungeAlvo = 0;
     a.tilt = 0;
@@ -345,6 +347,8 @@ function aoEventoCombate(ev) {
       const dir = alvo.x > (atacante ? atacante.x : 270) ? 1 : -1;
       if (!alvo.dash) alvo.lungeAlvo = -dir * 28;
       alvo.tiltAlvo = -dir * 0.12;
+      alvo.esquiva = 0.5; // pose de esquiva (agacha e protege a guarda)
+      alvo.hitDir = dir;
       vfx.numero(alvo.x + (alvo.lunge || 0), alvo.y - alturaDoLado(ev.alvo) - 16, 'Esquiva!', '#baf2ff', 26);
       hud.atualizarEstado(estadoCombate());
       break;
@@ -373,7 +377,7 @@ function aoEventoCombate(ev) {
       const golpe = ev.golpe || { id: 'explosao', cor: '#ffb454', nome: 'Especial', icone: '💥' };
       vfx.especial(golpe.id, orig, dest, golpe.cor);
       audio.especial();
-      if (c) { c.ataque = 0.9; c.ataqueDur = 0.9; }
+      if (c) { c.ataque = 0.9; c.ataqueDur = 0.9; c.especial = 0.9; }
       if (c && al && !c.dash && golpe.id === 'eclipse') {
         // Eclipse das Almas: a Valquíria atravessa a arena até o alvo antes do golpe.
         const hA = alturaDoLado(ev.side);
@@ -418,6 +422,9 @@ function visualGolpe(ev) {
   // flash branco + knockback no alvo
   alvo.flash = 1;
   alvo.ataque = 0;
+  alvo.especial = 0;
+  alvo.esquiva = 0;
+  alvo.hitDir = dir;
   alvo.tiltAlvo = dir * (ev.critico ? 0.26 : 0.16);
   if (!alvo.dash) alvo.lungeAlvo = dir * (ev.critico ? 30 : 20);
 
@@ -479,6 +486,10 @@ function visualGolpeEspecial(ev) {
   const dir = alvo.x >= 270 ? 1 : -1;
   const cy = alvo.y - h * 0.55;
   alvo.flash = 1;
+  alvo.ataque = 0;
+  alvo.especial = 0;
+  alvo.esquiva = 0;
+  alvo.hitDir = dir;
   alvo.tiltAlvo = dir * 0.26;
   alvo.lungeAlvo = dir * 22;
   vfx.impacto(alvo.x, cy, '#ffe9a8', 1.7);
@@ -525,6 +536,8 @@ function iniciarVitoria() {
     const a = jogo.atores[s];
     a.dash = null;
     a.ataque = 0;
+    a.especial = 0;
+    a.esquiva = 0;
     a.lunge = 0;
     a.lungeAlvo = 0;
   });
@@ -585,6 +598,8 @@ function atualizarAtores(dt) {
   ['campeao', 'desafiante'].forEach((side) => {
     const a = jogo.atores[side];
     a.ataque = Math.max(0, a.ataque - dt);
+    a.especial = Math.max(0, (a.especial || 0) - dt);
+    a.esquiva = Math.max(0, (a.esquiva || 0) - dt);
     if (a.dash) {
       const d = a.dash;
       d.t += dt;
@@ -687,6 +702,9 @@ function renderizar() {
     ctx.restore();
 
     const morta = a.pose === 'morta';
+    const ladoComb = jogo.combate && jogo.combate.lados ? jogo.combate.lados[side] : null;
+    // Fadiga: respiração mais rápida e postura mais cansada quando a vida está baixa.
+    const fadiga = (jogo.fase === 'BATALHA' && ladoComb) ? Math.max(0, Math.min(1, 1 - ladoComb.hp / ladoComb.hpMax)) : 0;
     // Expressões: raiva na luta, dano ao levar golpe, ataque ao bater e vitória ao vencer.
     const expressao = morta ? 'normal'
       : (jogo.fase === 'VITORIA' ? 'vitoria'
@@ -703,7 +721,13 @@ function renderizar() {
       expressao,
       ataque: a.ataque || 0,
       ataqueFase: a.ataque > 0 ? 1 - a.ataque / (a.ataqueDur || 0.5) : 0,
+      especial: a.especial || 0,
+      esquiva: a.esquiva || 0,
+      dano: (jogo.fase === 'BATALHA' && !morta) ? a.flash : 0,
+      hitDir: a.hitDir || 1,
+      fadiga,
       andando: !!a.dash,
+      andandoDir: a.dash ? a.dash.dir : 0,
       corOlhar: corPoder(f),
       // o perdedor cai para dentro da arena, ficando visível na câmera de vitória
       deadRot: morta ? (side === 'campeao' ? 1.4 : -1.4) : 1.4
