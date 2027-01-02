@@ -12,6 +12,9 @@ class MotorAudio {
     this.vozCarregada = false;
     this.vozEscolhida = ''; // voiceURI salvo nas configurações do streamer ('' = automática)
     this.protegida = false; // fala da Forja em andamento: nunca é cancelada por outra fala
+    this.vozGravada = true; // usa os arquivos de assets/voz/ quando existem
+    this._audioAtual = null; // clipe gravado tocando agora
+    this._audioToken = 0; // invalida sequências de clipes antigas ao parar
   }
 
   // Cria/retoma o contexto apenas após interação do usuário.
@@ -208,12 +211,128 @@ class MotorAudio {
     return this.falar('Olha a fila! Diga FILA ou LUTAR que o martelo cuida do resto.', { forcarTeste: true });
   }
 
-  // fala(texto, { aoTerminar, timeoutMs, protegida }) -> Promise<boolean>
+  // ---------- Falas gravadas: assets/voz/<id>.mp3 ----------
+  // Carrega um clipe. Resolve com o elemento pronto, ou null se o arquivo não existir.
+  _carregarClip(id) {
+    return new Promise((resolve) => {
+      try {
+        if (typeof Audio !== 'function') { resolve(null); return; }
+        const el = new Audio();
+        let respondido = false;
+        const responder = (ok) => {
+          if (respondido) return;
+          respondido = true;
+          el.oncanplaythrough = null;
+          el.onerror = null;
+          resolve(ok ? el : null);
+        };
+        el.preload = 'auto';
+        el.oncanplaythrough = () => responder(true);
+        el.onerror = () => responder(false);
+        el.src = `assets/voz/${id}.mp3`;
+        el.load();
+        setTimeout(() => responder(false), 3000);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  // Toca os clipes em ordem. Resolve com 'ok', 'faltou' (arquivo não existe) ou 'cancelado'.
+  _tocarSequencia(ids) {
+    const token = this._audioToken;
+    return Promise.all(ids.map((id) => this._carregarClip(id))).then((els) => {
+      if (els.some((el) => !el)) return 'faltou';
+      let cadeia = Promise.resolve('ok');
+      els.forEach((el) => {
+        cadeia = cadeia.then((estado) => {
+          if (estado !== 'ok') return estado;
+          if (token !== this._audioToken) return 'cancelado';
+          return new Promise((resolve) => {
+            let fim = false;
+            const acabar = (r) => {
+              if (fim) return;
+              fim = true;
+              el.onended = null;
+              el.onerror = null;
+              if (this._audioAtual === el) this._audioAtual = null;
+              resolve(r);
+            };
+            el.onended = () => acabar('ok');
+            el.onerror = () => acabar('cancelado');
+            try { el.volume = 0.95; } catch (e) { /* silencioso */ }
+            this._audioAtual = el;
+            try {
+              const p = el.play();
+              if (p && typeof p.catch === 'function') p.catch(() => acabar('cancelado'));
+            } catch (e) { acabar('cancelado'); }
+            setTimeout(() => acabar(token !== this._audioToken ? 'cancelado' : 'ok'), 12000);
+          });
+        });
+      });
+      return cadeia;
+    });
+  }
+
+  _pararAudio() {
+    this._audioToken += 1;
+    const el = this._audioAtual;
+    this._audioAtual = null;
+    if (!el) return;
+    try {
+      el.onended = null;
+      el.onerror = null;
+      el.pause();
+      el.removeAttribute('src');
+      el.load();
+    } catch (e) { /* silencioso */ }
+  }
+
+  // Tenta tocar os arquivos gravados. Se faltar algum, usa a voz do navegador com o mesmo texto.
+  _falarGravado(ids, texto, opcoes = {}) {
+    const { aoTerminar = null, timeoutMs = 0, protegida = false } = opcoes || {};
+    return new Promise((resolve) => {
+      let finalizado = false;
+      const terminar = (falou) => {
+        if (finalizado) return;
+        finalizado = true;
+        if (protegida) this.protegida = false;
+        if (typeof aoTerminar === 'function') {
+          try { aoTerminar(falou); } catch (e) { /* silencioso */ }
+        }
+        resolve(falou);
+      };
+      if (!this.vozOn) { terminar(false); return; }
+      if (this.protegida) { terminar(false); return; }
+      const agora = Date.now();
+      if (!protegida && agora - this.ultimaFala < 900) { terminar(false); return; }
+      this.ultimaFala = agora;
+      if (protegida) {
+        this.protegida = true;
+      } else {
+        this._pararAudio();
+        try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* silencioso */ }
+      }
+      this._tocarSequencia(ids).then((estado) => {
+        if (estado === 'faltou' && !finalizado) {
+          // Sem arquivo gravado: a voz do navegador fala a mesma frase.
+          if (protegida) this.protegida = false;
+          this.ultimaFala = 0;
+          this.falar(texto, { timeoutMs, protegida }).then((falou) => terminar(!!falou));
+          return;
+        }
+        terminar(estado === 'ok');
+      });
+    });
+  }
+
+  // fala(texto, { aoTerminar, timeoutMs, protegida, arquivo, arquivos }) -> Promise<boolean>
   // - protegida: usada na Forja; não chama cancel() e não pode ser interrompida.
+  // - arquivo / arquivos: id(s) de clipes em assets/voz/. Sem o arquivo, cai na voz do navegador.
   // - aoTerminar(falou): chamada no onend/onerror ou no timeout de segurança.
   // - Retorna uma Promise que resolve com true (falou) ou false.
   falar(texto, opcoes = {}) {
-    const { aoTerminar = null, timeoutMs = 0, protegida = false } = opcoes || {};
+    const { aoTerminar = null, timeoutMs = 0, protegida = false, arquivo = null, arquivos = null } = opcoes || {};
+    const ids = (arquivos && arquivos.length) ? arquivos : (arquivo ? [arquivo] : null);
+    if (ids && this.vozGravada) return this._falarGravado(ids, texto, { aoTerminar, timeoutMs, protegida });
     let finalizado = false;
     let relogio = 0;
     let pisoRelogio = 0;
@@ -275,6 +394,7 @@ class MotorAudio {
       if (protegida) {
         this.protegida = true;
       } else {
+        this._pararAudio();
         window.speechSynthesis.cancel();
       }
       window.speechSynthesis.speak(u);
@@ -289,6 +409,7 @@ class MotorAudio {
 
   pararFala() {
     this.protegida = false;
+    this._pararAudio();
     try {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     } catch (e) { /* silencioso */ }

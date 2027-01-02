@@ -64,6 +64,24 @@ export function frase(categoria) {
   return sortearFrase(lista);
 }
 
+// Fala gravada: par { texto, arquivo } com o id do clipe em assets/voz/ (fila_1..3, especial_1..3).
+export function fraseComArquivo(categoria) {
+  const lista = BANCO[categoria] || BANCO.luta;
+  const i = Math.floor(Math.random() * lista.length);
+  return { texto: lista[i], arquivo: `${categoria}_${i + 1}` };
+}
+
+export function arquivoVS() {
+  return `vs_${Math.floor(Math.random() * BANCO.vs.length) + 1}`;
+}
+
+// Clipes de vitória não têm nome nem raça: o nome aparece na tela (letreiro e placar).
+export function arquivoVitoria(eraCampeao) {
+  const lista = eraCampeao ? VITORIA_CAMPEAO : VITORIA_DESAFIANTE;
+  const base = eraCampeao ? 'vitoria_campeao' : 'vitoria_desafiante';
+  return `${base}_${Math.floor(Math.random() * lista.length) + 1}`;
+}
+
 export function nomePele(fighter) {
   if (!fighter) return 'desconhecida';
   if (fighter.raca1 && fighter.raca2) return `${fighter.raca1.nome} + ${fighter.raca2.nome}`;

@@ -85,6 +85,23 @@ const ROTULO_FALA = {
   arma: 'Arma', armadura: 'Armadura', golpe: 'Golpe final'
 };
 
+// Clipes de voz (assets/voz/) para a frase curta da Forja: banco de palavras + conectores.
+// Ex.: raça normal -> ['rot_raca', 'forja_raca_humano']; híbrido -> ['forja_hibrido', 'forja_raca_elfo', 'forja_com', 'forja_raca_orc'].
+export function vozCurta(estagioId, resultado) {
+  if (!resultado) return [];
+  const clipe = (item) => `forja_${estagioId}_${String(item.id).toLowerCase()}`;
+  if (estagioId === 'raca') {
+    if (resultado.hibrido && resultado.b) {
+      return ['forja_hibrido', clipe(resultado.a), 'forja_com', clipe(resultado.b)];
+    }
+    return ['rot_raca', clipe(resultado.a)];
+  }
+  const item = resultado.a;
+  if (!item) return [];
+  if (estagioId === 'poder' && item.id === 'sem') return ['forja_sem_poder'];
+  return [`rot_${estagioId}`, clipe(item)];
+}
+
 export function fraseCurta(estagioId, resultado) {
   if (!resultado) return '';
   if (estagioId === 'raca') {

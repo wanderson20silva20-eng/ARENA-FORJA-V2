@@ -2,7 +2,7 @@
 // câmera, resize/DPR e ligação entre lógica, render e interface.
 
 import { criarValquiria, sortearNomeBot } from './data/presets.js';
-import { frase, fraseVitoria } from './data/narration.js';
+import { frase, fraseVitoria, fraseComArquivo, arquivoVS, arquivoVitoria } from './data/narration.js';
 import {
   carregarEstado, estado, salvarConfig, registrarVitoria, registrarHistorico,
   topRanking, resetarRanking
@@ -140,8 +140,8 @@ const forja = new ForgeController({
       vfx.impacto(270, 548, '#fff2b0', 0.7);
     },
     // A fala da Forja é protegida: não é cortada e a etapa só avança quando a Promise resolve.
-    onFala: (texto, aoTerminar) => {
-      return audio.falar(texto, { protegida: true, timeoutMs: 4000, aoTerminar });
+    onFala: (texto, aoTerminar, arquivos) => {
+      return audio.falar(texto, { protegida: true, timeoutMs: 4000, aoTerminar, arquivos });
     },
     onCompleto: (sessao, lutador) => {
       jogo.desafiante = lutador;
@@ -176,7 +176,8 @@ function adicionarNaFila(username, extras = {}) {
   const pos = fila.posicao(item.username);
   const posTxt = pos ? `${pos}º lugar` : 'na fila';
   hud.narrar(`📥 @${item.username} entrou na fila! Posição: ${posTxt}`, 2600);
-  audio.falar(frase('fila'));
+  const fFila = fraseComArquivo('fila');
+  audio.falar(fFila.texto, { arquivo: fFila.arquivo });
   arena.incentivar(0.15);
   return pos;
 }
@@ -255,7 +256,7 @@ function iniciarIntroVS() {
 
   const f = `No canto azul, @${jogo.campeao.username}! No canto vermelho, @${jogo.desafiante.username}! Quem leva o trono?`;
   hud.narrar(`⚔️ ${f}`, 3000);
-  audio.falar(f);
+  audio.falar(f, { arquivo: arquivoVS() });
   audio.torcida(1);
   arena.incentivar(0.45);
 }
@@ -392,7 +393,8 @@ function aoEventoCombate(ev) {
       jogo.cam.shake = Math.max(jogo.cam.shake, 7);
       arena.incentivar(0.5);
       hud.narrar(`${golpe.icone} ${golpe.nome}!`, 2200);
-      audio.falar(frase('especial'));
+      const fEsp = fraseComArquivo('especial');
+      audio.falar(fEsp.texto, { arquivo: fEsp.arquivo });
       break;
     }
     case 'especialGolpe':
@@ -566,7 +568,7 @@ function iniciarVitoria() {
   audio.ultimaFala = 0;
   const textoNarr = fraseVitoria(nomeVenc, nomePerd, campeaoGanhou);
   hud.narrar(textoNarr, 3900);
-  audio.falar(textoNarr);
+  audio.falar(textoNarr, { arquivo: arquivoVitoria(campeaoGanhou) });
 
   const el = document.getElementById('vitoria');
   document.getElementById('vitoriaTitulo').textContent = `👑 @${nomeVenc.username} VENCE!`;

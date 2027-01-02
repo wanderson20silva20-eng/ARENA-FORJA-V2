@@ -3,7 +3,7 @@
 
 import { CATEGORIAS } from '../data/catalog.js';
 import {
-  sortearEstagio, resultadoParaTexto, montarLutador, fraseCurta
+  sortearEstagio, resultadoParaTexto, montarLutador, fraseCurta, vozCurta
 } from '../core/forge.js';
 
 const LINHAS_TABELA = [
@@ -61,7 +61,7 @@ export class ForgeController {
     this.falaToken += 1;
   }
 
-  _falar(texto, aoTerminar) {
+  _falar(texto, aoTerminar, arquivos = null) {
     if (!texto) {
       if (typeof aoTerminar === 'function') aoTerminar(false);
       return Promise.resolve(false);
@@ -73,7 +73,7 @@ export class ForgeController {
       this.falaEl.classList.add('pulsar');
     }
     let resultado = null;
-    if (this.cb.onFala) resultado = this.cb.onFala(texto, aoTerminar);
+    if (this.cb.onFala) resultado = this.cb.onFala(texto, aoTerminar, arquivos);
     if (resultado && typeof resultado.then === 'function') return resultado;
     if (typeof aoTerminar === 'function') aoTerminar(false);
     return Promise.resolve(false);
@@ -254,8 +254,9 @@ export class ForgeController {
     this._atualizarLinhaTabela(cat.id, info.nome, false);
     if (cat.id === 'golpe') this._atualizarPotencial();
 
-    // frase curta do narrador (1 frase por item)
+    // frase curta do narrador (1 frase por item) + clipes gravados do banco de palavras
     const frase = fraseCurta(cat.id, resultado);
+    const voz = vozCurta(cat.id, resultado);
 
     if (this.audio) this.audio.martelo();
     if (this.cb.onTravar) this.cb.onTravar(cat.id, resultado);
@@ -273,7 +274,7 @@ export class ForgeController {
       this.falou = !!falou;
       this.falaFimRelogio = this.relogio;
     };
-    const p = this._falar(frase, concluir);
+    const p = this._falar(frase, concluir, voz);
     // Aguarda explicitamente a Promise do fim da fala (utterance.onend), não só o callback.
     this.falaPromise = Promise.resolve(p).then((falou) => concluir(falou), () => concluir(false));
   }
