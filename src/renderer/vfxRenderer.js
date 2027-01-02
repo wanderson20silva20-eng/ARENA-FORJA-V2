@@ -111,7 +111,28 @@ export class VfxRenderer {
   }
 
   numero(x, y, texto, cor = '#ffffff', tamanho = 34) {
-    this.textos.push({ x: x + (Math.random() - 0.5) * 26, y, texto, cor, tamanho, t: 0, dur: 1.0, vy: -78 });
+    const s = String(texto);
+    // largura aproximada do número em px, para manter tudo dentro da arena 540x960
+    const meia = s.length * tamanho * 0.3 + 6;
+    const minX = meia + 6;
+    const maxX = 540 - meia - 6;
+    let nx = Math.max(minX, Math.min(maxX, x + (Math.random() - 0.5) * 18));
+    // se cruzar com um número recente, sobe; se o topo lotar, vai para o lado
+    const colide = (cx, cy) => this.textos.some((t) => t.t < 0.55
+      && Math.abs(t.x0 - cx) < (t.meia + meia) * 0.8
+      && Math.abs(t.y0 - cy) < (t.tamanho + tamanho) * 0.62);
+    const yBase = Math.max(112, Math.min(900, y));
+    // candidatos: primeiro sobe em coluna; se lotar, procura vaga ao lado perto do topo
+    const cands = [];
+    for (let k = 0; k < 7; k += 1) cands.push([nx, yBase - k * (tamanho * 0.86 + 2)]);
+    for (let r = 0; r < 3; r += 1) {
+      const yy = 112 + r * 46;
+      [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5].forEach((p) => cands.push([nx + p * (meia + 10), yy]));
+    }
+    let ny = yBase;
+    const livre = cands.find(([cx, cy]) => cy >= 112 && cx >= minX && cx <= maxX && !colide(cx, cy));
+    if (livre) { nx = livre[0]; ny = livre[1]; }
+    this.textos.push({ x: nx, y: ny, x0: nx, y0: ny, meia, texto: s, cor, tamanho, t: 0, dur: 0.95, vy: -74 });
   }
 
   rosa(x = 270, y = 0) {

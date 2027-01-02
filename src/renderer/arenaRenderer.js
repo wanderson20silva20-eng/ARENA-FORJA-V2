@@ -26,6 +26,8 @@ export class ArenaRenderer {
     this.brasas = [];
     this.poeira = [];
     this.faiscasForja = [];
+    this.motes = [];
+    this.nevoa = [];
     this._tempoBrasa = 0;
     this._criarPlateia();
     this._criarParticulas();
@@ -73,6 +75,32 @@ export class ArenaRenderer {
     }
     for (let i = 0; i < 26; i += 1) {
       this.faiscasForja.push(this._novaFaisca(true));
+    }
+    // Partículas de energia neon que sobem devagar pelo palco
+    const coresMote = ['#ffb454', '#c084fc', '#7dd3fc', '#ffd27a'];
+    for (let i = 0; i < 30; i += 1) {
+      this.motes.push({
+        x: pseudo(i * 3.7 + 1.3) * LARG,
+        y: 140 + pseudo(i * 7.1 + 2.9) * 680,
+        vy: -7 - pseudo(i * 4.9) * 15,
+        ampl: 6 + pseudo(i * 8.3) * 16,
+        r: 1.2 + pseudo(i * 5.5) * 2,
+        velT: 1.2 + pseudo(i * 2.3) * 2.2,
+        fase: pseudo(i * 6.1) * 6.28,
+        cor: coresMote[i % coresMote.length]
+      });
+    }
+    // Bancos de névoa baixa que cruzam o piso
+    for (let i = 0; i < 5; i += 1) {
+      const w = 230 + pseudo(i * 3.3 + 5) * 150;
+      this.nevoa.push({
+        x: pseudo(i * 9.7 + 4) * (LARG + w * 2) - w,
+        y: 560 + i * 34 + pseudo(i * 2.1) * 20,
+        w,
+        h: 46 + pseudo(i * 4.7) * 26,
+        vel: 6 + pseudo(i * 6.9) * 10,
+        fase: pseudo(i * 1.9) * 6.28
+      });
     }
   }
 
@@ -187,9 +215,91 @@ export class ArenaRenderer {
       if (f.vida > f.dur) this.faiscasForja[i] = this._novaFaisca(false);
     });
 
+    // Motes de energia
+    this.motes.forEach((m) => {
+      m.y += m.vy * dt;
+      if (m.y < 110) { m.y = 830; m.x = Math.random() * LARG; }
+    });
+    // Névoa baixa
+    this.nevoa.forEach((n) => {
+      n.x += n.vel * dt;
+      if (n.x > LARG + n.w) n.x = -n.w;
+    });
+
     if (estado.modo === 'forja' || this.modo === 'forja') {
       // mantém as faíscas vivas também na forja
     }
+  }
+
+  // Raios frios de lua descendo do alto à esquerda (camada de fundo).
+  _desenharRaios(ctx, t) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(80, 70);
+    for (let i = 0; i < 4; i += 1) {
+      const ang = 0.42 + i * 0.17 + Math.sin(t * 0.3 + i * 1.3) * 0.025;
+      const pulso = 0.55 + 0.45 * Math.sin(t * 0.9 + i * 1.7);
+      const comp = 560 + i * 40;
+      const larg = 26 + i * 12;
+      const g = ctx.createLinearGradient(30, 0, comp, 0);
+      g.addColorStop(0, `rgba(170,195,255,${0.11 * pulso})`);
+      g.addColorStop(0.55, `rgba(140,165,235,${0.05 * pulso})`);
+      g.addColorStop(1, 'rgba(120,140,220,0)');
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(30, -5);
+      ctx.lineTo(comp, -larg * 2);
+      ctx.lineTo(comp, larg * 2);
+      ctx.lineTo(30, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  _desenharMotes(ctx) {
+    const t = this.tempo;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    this.motes.forEach((m) => {
+      const x = m.x + Math.sin(t * 0.7 + m.fase) * m.ampl;
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * m.velT + m.fase));
+      // halo suave
+      ctx.fillStyle = hexA(m.cor, 0.14 * tw);
+      ctx.beginPath();
+      ctx.arc(x, m.y, m.r * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      // núcleo
+      ctx.fillStyle = hexA(m.cor, 0.75 * tw);
+      ctx.beginPath();
+      ctx.arc(x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
+  _desenharNevoa(ctx, mult = 1) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    this.nevoa.forEach((n) => {
+      const resp = 0.85 + 0.15 * Math.sin(this.tempo * 0.5 + n.fase);
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.scale(1, n.h / n.w);
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, n.w);
+      g.addColorStop(0, `rgba(170,140,225,${0.14 * mult * resp})`);
+      g.addColorStop(0.45, `rgba(125,110,195,${0.075 * mult * resp})`);
+      g.addColorStop(1, 'rgba(90,85,165,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, n.w, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
   }
 
   // ---------- desenho ----------
@@ -298,6 +408,9 @@ export class ArenaRenderer {
     ctx.arc(80, 70, 26, 0, Math.PI * 2);
     ctx.fill();
 
+    // raios de lua
+    this._desenharRaios(ctx, t);
+
     ctx.save();
     ctx.translate(px, 0);
 
@@ -374,6 +487,9 @@ export class ArenaRenderer {
     // Tochas do muro (atrás dos lutadores)
     this._desenharTochaMuro(ctx, 136, 318, 0.62, t, 0.2);
     this._desenharTochaMuro(ctx, 404, 318, 0.62, t, 2.4);
+
+    // partículas de energia no ar
+    this._desenharMotes(ctx);
 
     ctx.restore();
 
@@ -816,6 +932,9 @@ export class ArenaRenderer {
     });
     ctx.restore();
 
+    // névoa baixa cruzando o piso
+    this._desenharNevoa(ctx, 1);
+
     // luzes quentes das tochas no piso
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1052,6 +1171,10 @@ export class ArenaRenderer {
       ctx.fill();
     }
     ctx.restore();
+
+    // névoa baixa e partículas de energia no ar da forja
+    this._desenharNevoa(ctx, 0.7);
+    this._desenharMotes(ctx);
 
     // bigorna gigante central
     this._desenharBigorna(ctx, 270, 648, t, estado);
