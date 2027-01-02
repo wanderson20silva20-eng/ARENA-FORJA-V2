@@ -13,7 +13,7 @@ import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js';
 import { CharacterRenderer } from './renderer/characterRenderer.js';
-import { Scene3D } from './renderer3d/scene3d.js?v=2';
+import { Scene3D } from './renderer3d/scene3d.js?v=5';
 import { VfxRenderer } from './renderer/vfxRenderer.js';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';
@@ -722,11 +722,15 @@ function renderizar() {
       if (!f) return;
       const hpx = alturaDoLado(side);
       const cx = a.x + a.lunge;
+      const morta = a.pose === 'morta';
+      const expressao = morta ? 'normal'
+        : (jogo.fase === 'VITORIA' ? 'vitoria'
+          : (jogo.fase === 'BATALHA' ? (a.flash > 0.25 ? 'dano' : (a.ataque > 0 ? 'ataque' : 'raiva')) : 'normal'));
       scene3d.setChar(side, {
         x: cx, y: a.y, h: hpx, dir: a.dir || (side === 'campeao' ? 1 : -1),
         tilt: a.tilt, jump: a.jump, ataque: a.ataque || 0,
         ataqueDur: a.ataqueDur || 0.5, andando: !!a.dash,
-        t: jogo.tempo, pose: a.pose
+        t: jogo.tempo, pose: a.pose, expressao, fighter: f
       });
     });
     scene3d.render();
