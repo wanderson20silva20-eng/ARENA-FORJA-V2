@@ -45,7 +45,7 @@ export class VfxRenderer {
   }
 
   _particula(p) {
-    this.particulas.push(Object.assign({ t: 0, dur: 0.7, r: 3, grav: 260, vx: 0, vy: 0, cor: '#ffd27a', brilho: true }, p));
+    this.particulas.push(Object.assign({ t: 0, dur: 0.7, r: 3, grav: 260, vx: 0, vy: 0, cor: '#ffc23d', brilho: true }, p));
   }
 
   atualizar(dt) {
@@ -63,7 +63,7 @@ export class VfxRenderer {
             y: pt.y + (Math.random() - 0.5) * 66,
             vx: -e.dir * (30 + Math.random() * 110) + (Math.random() - 0.5) * 40,
             vy: -30 - Math.random() * 90,
-            cor: Math.random() < 0.5 ? '#ffd76a' : '#ff7a2e',
+            cor: Math.random() < 0.5 ? '#ffcf4d' : '#ff7a2e',
             r: 1.6 + Math.random() * 3.4,
             dur: 0.5 + Math.random() * 0.6,
             grav: -70
@@ -89,7 +89,7 @@ export class VfxRenderer {
   }
 
   // ---------- efeitos simples ----------
-  faiscas(x, y, cor = '#ffd27a', qtd = 16, forca = 1) {
+  faiscas(x, y, cor = '#ffc23d', qtd = 16, forca = 1) {
     for (let i = 0; i < qtd; i += 1) {
       const ang = Math.random() * Math.PI * 2;
       const vel = (60 + Math.random() * 220) * forca;
@@ -136,7 +136,7 @@ export class VfxRenderer {
       this._particula({
         x: x + (Math.random() - 0.5) * 80, y,
         vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel - 120,
-        cor: ['#ffd76a', '#fff2b0', '#ffb454', '#ffffff'][Math.floor(Math.random() * 4)],
+        cor: ['#ffcf4d', '#fff2b0', '#ff9a2e', '#ffffff'][Math.floor(Math.random() * 4)],
         r: 2 + Math.random() * 3, dur: 1.2 + Math.random() * 1.1, grav: 220, confete: true
       });
     }
@@ -144,7 +144,7 @@ export class VfxRenderer {
 
   // ---------- golpes finais ----------
   // origem/alvo: { x, y (chão), h (altura) }
-  especial(tipo, origem, alvo, cor = '#ffb454') {
+  especial(tipo, origem, alvo, cor = '#ff9a2e') {
     const dir = alvo.x >= origem.x ? 1 : -1;
     const cAlvo = { x: alvo.x, y: alvo.y - alvo.h * 0.55 };
     const cOrigem = { x: origem.x, y: origem.y - origem.h * 0.55 };
@@ -195,7 +195,7 @@ export class VfxRenderer {
       }
       case 'eclipse':
       default: {
-        add({ tipo: 'eclipse', dur: 1.6, origem: cOrigem, alvo: cAlvo, base: alvo.y, cor: '#b45cff', dir });
+        add({ tipo: 'eclipse', dur: 1.6, origem: cOrigem, alvo: cAlvo, base: alvo.y, cor: '#a855f7', dir });
         break;
       }
     }
@@ -329,7 +329,7 @@ export class VfxRenderer {
     ctx.lineWidth = 12 * s * (1 - p * 0.6);
     ctx.lineCap = 'round';
     ctx.shadowColor = e.cor;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 22;
     ctx.beginPath();
     ctx.arc(0, 0, raio, -1.15, -1.15 + 2.3 * prog);
     ctx.stroke();
@@ -391,7 +391,7 @@ export class VfxRenderer {
     ctx.strokeStyle = hexA(e.cor, alfa * 0.95);
     ctx.lineWidth = 16 * (1 - p) + 3;
     ctx.shadowColor = e.cor;
-    ctx.shadowBlur = 24;
+    ctx.shadowBlur = 28;
     ctx.beginPath();
     ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
     ctx.stroke();
@@ -477,7 +477,7 @@ export class VfxRenderer {
     ctx.beginPath();
     ctx.arc(46, -14, 15, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffb02e';
+    ctx.fillStyle = '#ff8c1a';
     ctx.beginPath();
     ctx.moveTo(58, -18);
     ctx.lineTo(86, -12);
@@ -497,7 +497,7 @@ export class VfxRenderer {
       ctx.quadraticCurveTo(40 + c[0] * 0.5, c[1] * 0.7, 36 + c[0], c[1] + asaY * 0.4);
       ctx.quadraticCurveTo(44 + c[0] * 0.4, c[1] * 0.6, 46, -26);
       ctx.closePath();
-      ctx.fillStyle = i % 2 ? '#ffd76a' : '#ff7a2e';
+      ctx.fillStyle = i % 2 ? '#ffcf4d' : '#ff7a2e';
       ctx.fill();
     });
     // penas da cauda
@@ -515,7 +515,7 @@ export class VfxRenderer {
     ctx.restore();
     // faíscas ao longo do voo
     if (Math.random() < 0.7) {
-      this.faiscas(x * 0.9 + 270 * 0.1, y, '#ffb02e', 2, 0.7);
+      this.faiscas(x * 0.9 + 270 * 0.1, y, '#ff8c1a', 2, 0.7);
     }
   }
 
@@ -532,7 +532,7 @@ export class VfxRenderer {
     ctx.strokeStyle = `rgba(120,255,190,${alfa * 0.9})`;
     ctx.lineWidth = 4;
     ctx.shadowColor = '#4ade80';
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 22;
     ctx.beginPath();
     ctx.arc(0, 0, 34, 0, Math.PI * 2);
     ctx.stroke();
@@ -562,7 +562,7 @@ export class VfxRenderer {
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';
       ctx.shadowColor = '#4ade80';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 18;
       ctx.beginPath();
       for (let i = 0; i <= 26; i += 1) {
         const f = i / 26;
@@ -619,7 +619,7 @@ export class VfxRenderer {
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.shadowColor = '#fff7b0';
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 28;
       ctx.beginPath();
       const segs = 11;
       for (let i = 0; i <= segs; i += 1) {
@@ -701,7 +701,7 @@ export class VfxRenderer {
       ctx.fillStyle = '#5b3a1e';
       ctx.fillRect(-3, -46, 6, 24);
       ctx.shadowColor = '#bfe6ff';
-      ctx.shadowBlur = 14;
+      ctx.shadowBlur = 18;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath();
       ctx.moveTo(0, 34);
@@ -728,7 +728,7 @@ export class VfxRenderer {
       ctx.lineWidth = 6 - r * 0.6;
       ctx.lineCap = 'round';
       ctx.shadowColor = '#a855f7';
-      ctx.shadowBlur = 18;
+      ctx.shadowBlur = 22;
       ctx.beginPath();
       const sx = e.origem.x;
       const sy = e.origem.y;
@@ -848,7 +848,7 @@ export class VfxRenderer {
     ctx.strokeStyle = `rgba(255,90,70,${alfa * 0.9})`;
     ctx.lineWidth = 5;
     ctx.shadowColor = '#ff3a2e';
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 22;
     ctx.beginPath();
     ctx.ellipse(e.x, e.base, 96 * (0.7 + p * 0.5), 28 * (0.7 + p * 0.5), 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -936,8 +936,8 @@ export class VfxRenderer {
       // anel coroa
       ctx.strokeStyle = `rgba(230,190,255,${alfa * 0.9})`;
       ctx.lineWidth = 5;
-      ctx.shadowColor = '#b45cff';
-      ctx.shadowBlur = 26;
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 30;
       ctx.beginPath();
       ctx.arc(alvo.x, alvo.y - 60, raio * 0.72, 0, Math.PI * 2);
       ctx.stroke();
@@ -962,8 +962,8 @@ export class VfxRenderer {
       ctx.strokeStyle = `rgba(200,140,255,${alfa * 0.95})`;
       ctx.lineWidth = 16 * (1 - f * 0.6);
       ctx.lineCap = 'round';
-      ctx.shadowColor = '#b45cff';
-      ctx.shadowBlur = 24;
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 28;
       ctx.beginPath();
       ctx.moveTo(x0 - comp * 0.2, 0);
       ctx.quadraticCurveTo(x0, -8, x0 + comp * (0.5 + prog * 0.6), 0);
@@ -995,8 +995,8 @@ export class VfxRenderer {
       ctx.fill();
       ctx.strokeStyle = `rgba(220,170,255,${alfa})`;
       ctx.lineWidth = 12 * alfa + 2;
-      ctx.shadowColor = '#b45cff';
-      ctx.shadowBlur = 26;
+      ctx.shadowColor = '#a855f7';
+      ctx.shadowBlur = 30;
       ctx.beginPath();
       ctx.arc(alvo.x, alvo.y - 40, r * 0.96, 0, Math.PI * 2);
       ctx.stroke();

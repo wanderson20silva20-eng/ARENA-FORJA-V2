@@ -12,8 +12,7 @@ import { Combate } from './core/combat.js';
 import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js';
-import { CharacterRenderer } from './renderer/characterRenderer.js';
-import { Scene3D } from './renderer3d/scene3d.js?v=5';
+import { CharacterRenderer } from './renderer/characterRenderer.js?v=15';
 import { VfxRenderer } from './renderer/vfxRenderer.js';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';
@@ -48,7 +47,6 @@ window.addEventListener('orientationchange', () => setTimeout(redimensionar, 140
 // ---------- instâncias ----------
 const arena = new ArenaRenderer();
 const chars = new CharacterRenderer(null);
-const scene3d = new Scene3D();
 const vfx = new VfxRenderer();
 const hud = new HudController();
 const fila = new Fila();
@@ -124,7 +122,7 @@ const forja = new ForgeController({
       const travados = Object.keys(jogo.sessao.bloqueados).length;
       const a = jogo.atores.desafiante;
       a.x = posicaoForjaDesafiante(alturaDoLado('desafiante'));
-      a.silhouetteAlvo = Math.max(0, 0.88 * (1 - travados / 7));
+      a.silhouetteAlvo = Math.max(0, 0.8 * (1 - travados / 7));
       a.flash = 0.3;
     },
     onTravar: (estagioId, resultado) => {
@@ -133,7 +131,7 @@ const forja = new ForgeController({
       const travados = Object.keys(jogo.sessao.bloqueados).length;
       const a = jogo.atores.desafiante;
       a.x = posicaoForjaDesafiante(alturaDoLado('desafiante'));
-      a.silhouetteAlvo = Math.max(0, 0.88 * (1 - travados / 7));
+      a.silhouetteAlvo = Math.max(0, 0.8 * (1 - travados / 7));
       a.flash = 0.95;
       a.lungeAlvo = -10;
       arena.incentivar(0.35);
@@ -668,13 +666,11 @@ function renderizar() {
   ctx.clearRect(0, 0, LARG, ALT);
   ctxFrente.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctxFrente.clearRect(0, 0, LARG, ALT);
-  const use3d = (jogo.fase !== 'FORJA') && scene3d.ready;
-  // camada de trás: arena 2D (sempre) + personagens 2D (só na forja)
+  // camada de trás: arena 2D. Os lutadores 2D (stickman neon) entram por cima, inclusive na forja
   ctx.save();
   arena.aplicarCamera(ctx, jogo.cam);
   arena.desenharFundo(ctx, { camera: jogo.cam, fase: jogo.fase });
 
-  if (!use3d) {
   ['campeao', 'desafiante'].forEach((side, i) => {
     const f = side === 'campeao' ? jogo.campeao : jogo.desafiante;
     const a = jogo.atores[side];
@@ -713,28 +709,6 @@ function renderizar() {
       deadRot: morta ? (side === 'campeao' ? 1.4 : -1.4) : 1.4
     });
   });
-  }
-
-  if (use3d) {
-    ['campeao', 'desafiante'].forEach((side, i) => {
-      const f = side === 'campeao' ? jogo.campeao : jogo.desafiante;
-      const a = jogo.atores[side];
-      if (!f) return;
-      const hpx = alturaDoLado(side);
-      const cx = a.x + a.lunge;
-      const morta = a.pose === 'morta';
-      const expressao = morta ? 'normal'
-        : (jogo.fase === 'VITORIA' ? 'vitoria'
-          : (jogo.fase === 'BATALHA' ? (a.flash > 0.25 ? 'dano' : (a.ataque > 0 ? 'ataque' : 'raiva')) : 'normal'));
-      scene3d.setChar(side, {
-        x: cx, y: a.y, h: hpx, dir: a.dir || (side === 'campeao' ? 1 : -1),
-        tilt: a.tilt, jump: a.jump, ataque: a.ataque || 0,
-        ataqueDur: a.ataqueDur || 0.5, andando: !!a.dash,
-        t: jogo.tempo, pose: a.pose, expressao, fighter: f
-      });
-    });
-    scene3d.render();
-  }
   ctx.restore();
 
   // camada da frente: projéteis, efeitos e tochas/vinheta sobre os personagens
@@ -989,12 +963,6 @@ async function carregarManifest() {
 
 async function iniciar() {
   redimensionar();
-  const canvas3d = document.getElementById('game3d');
-  if (canvas3d) {
-    canvas3d.width = LARG;
-    canvas3d.height = ALT;
-    scene3d.init(canvas3d);
-  }
   carregarEstado();
   audio.sfxOn = !!estado.config.sfx;
   audio.vozOn = !!estado.config.voz;
