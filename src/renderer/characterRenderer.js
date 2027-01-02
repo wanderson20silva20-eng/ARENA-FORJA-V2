@@ -1367,7 +1367,9 @@ export class CharacterRenderer {
     ctx.globalAlpha = alpha;
     ctx.translate(cx + lunge, groundY + jump);
     if (opts.pose === 'dead') {
+      // corpo caído mantém a escala do tamanho do lutador (antes ficava sempre no tamanho base)
       ctx.rotate(opts.deadRot !== undefined ? opts.deadRot : 1.4);
+      ctx.scale(s, s);
     } else {
       // corpo inteiro acompanha o movimento: inclina no golpe/dano, agacha e balança o peso
       const peso = Math.sin(t * 1.25 + seed) * 1.8 * s;
