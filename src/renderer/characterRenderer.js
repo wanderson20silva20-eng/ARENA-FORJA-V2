@@ -629,16 +629,22 @@ export class CharacterRenderer {
     const passo = opts.andando ? Math.sin(t * 16 + seed) : 0;
     const dano = opts.dano || 0;
     const esq = opts.esquiva || 0;
+    const dir = opts.dir || 1;
+    const tipo = cfg.armaTipo;
+    const aDistancia = tipo === 'arco' || tipo === 'besta' || tipo === 'cajado' || tipo === 'grimorio';
 
     if (atk > 0) {
-      const g = opts.especial > 0 ? this._poseEspecial(fa, phiRest) : this._angulosGolpe(fa, phiRest);
-      return { angR: g.angR, angL: g.angL, phi: g.phi, flex: g.flex, corpo: g.corpo, crouch: g.crouch, resp, fadiga };
+      let g;
+      if (opts.especial > 0) g = this._poseEspecial(fa, phiRest);
+      else if (aDistancia) g = this._poseDistancia(tipo, fa, phiRest);
+      else g = this._angulosGolpe(fa, phiRest);
+      return { angR: g.angR, angL: g.angL, phi: g.phi, flex: g.flex, corpo: g.corpo * dir, crouch: g.crouch, resp, fadiga };
     }
     if (dano > 0.05) {
       const k = Math.min(1, dano);
       return {
         angR: repouso + 1.05 * k, angL: -repouso - 1.15 * k, phi: phiRest - 0.55 * k,
-        flex: 0.34 * k, corpo: -0.05 * k, crouch: 5 * k, resp, fadiga
+        flex: 0.34 * k, corpo: -0.05 * k * dir, crouch: 5 * k, resp, fadiga
       };
     }
     if (esq > 0.05) {
@@ -648,14 +654,56 @@ export class CharacterRenderer {
         flex: 0.42 * k, corpo: 0, crouch: 12 * k, resp, fadiga
       };
     }
+    // Guarda em repouso: braço da arma um pouco à frente, outra mão protegendo o peito.
     const amp = 0.04 + 0.05 * fadiga;
+    const guarda = opts.pose === 'dead' ? 0 : 1;
     return {
-      angR: repouso + resp * amp - passo * 0.35 + fadiga * 0.12,
-      angL: -repouso - resp * amp + passo * 0.35 - fadiga * 0.12,
+      angR: repouso + 0.08 * guarda + resp * amp - passo * 0.4 + fadiga * 0.12,
+      angL: -repouso - 0.14 * guarda - resp * amp + passo * 0.4 - fadiga * 0.12,
       phi: phiRest + fadiga * 0.2,
-      flex: 0.04 + fadiga * 0.14 - Math.abs(passo) * 0.12,
-      corpo: (opts.andando ? (opts.andandoDir || 0) * 0.12 : 0) + fadiga * 0.05,
+      flex: 0.04 + 0.05 * guarda + fadiga * 0.14 - Math.abs(passo) * 0.12,
+      corpo: (opts.andando ? (opts.andandoDir || 0) * 0.14 : 0) + fadiga * 0.05 * dir,
       crouch: 0, resp, fadiga
+    };
+  }
+
+  // Pose de ataque à distância (arco, besta, cajado e grimório).
+  // fa 0,00-0,30: mira / carrega; 0,30-0,44: disparo com recuo; 0,44-1,00: volta ao repouso.
+  _poseDistancia(tipo, fa, phiRest = 0.35) {
+    const R = 0.42;
+    const arco = tipo === 'arco';
+    const besta = tipo === 'besta';
+    const cajado = tipo === 'cajado';
+    if (fa < 0.30) {
+      const k = 1 - Math.pow(1 - fa / 0.30, 2.4);
+      if (arco) return { angR: R + 0.66 * k, angL: -R + 2.0 * k, phi: phiRest, flex: 0.2 * k, corpo: -0.08 * k, crouch: 5 * k };
+      if (besta) return { angR: R + 0.75 * k, angL: -R + 1.95 * k, phi: phiRest, flex: 0.17 * k, corpo: -0.06 * k, crouch: 4 * k };
+      if (cajado) return { angR: R + 1.45 * k, angL: -R - 0.45 * k, phi: phiRest - 0.18 * k, flex: 0.22 * k, corpo: -0.1 * k, crouch: 6 * k };
+      return { angR: R - 0.16 * k, angL: -R + 1.82 * k, phi: phiRest, flex: 0.18 * k, corpo: -0.07 * k, crouch: 4 * k };
+    }
+    let fim;
+    if (arco) fim = { angR: 0.12, angL: 1.6, phi: phiRest, flex: 0.08, corpo: 0.12, crouch: 1 };
+    else if (besta) fim = { angR: 0.98, angL: 1.28, phi: phiRest, flex: 0.12, corpo: 0.14, crouch: 0 };
+    else if (cajado) fim = { angR: 1.42, angL: -0.9, phi: 1.5, flex: 0.1, corpo: 0.17, crouch: 0 };
+    else fim = { angR: 1.48, angL: 1.32, phi: phiRest, flex: 0.1, corpo: 0.15, crouch: 0 };
+    // valores no fim da mira (k = 1 do trecho anterior)
+    const ini = arco ? { angR: R + 0.66, angL: -R + 2.0, phi: phiRest, flex: 0.2, corpo: -0.08, crouch: 5 }
+      : besta ? { angR: R + 0.75, angL: -R + 1.95, phi: phiRest, flex: 0.17, corpo: -0.06, crouch: 4 }
+        : cajado ? { angR: R + 1.45, angL: -R - 0.45, phi: phiRest - 0.18, flex: 0.22, corpo: -0.1, crouch: 6 }
+          : { angR: R - 0.16, angL: -R + 1.82, phi: phiRest, flex: 0.18, corpo: -0.07, crouch: 4 };
+    if (fa < 0.44) {
+      const k = Math.pow((fa - 0.30) / 0.14, 1.7);
+      return {
+        angR: ini.angR + (fim.angR - ini.angR) * k, angL: ini.angL + (fim.angL - ini.angL) * k,
+        phi: ini.phi + (fim.phi - ini.phi) * k, flex: ini.flex + (fim.flex - ini.flex) * k,
+        corpo: ini.corpo + (fim.corpo - ini.corpo) * k, crouch: ini.crouch + (fim.crouch - ini.crouch) * k
+      };
+    }
+    const volta = easeOutBack(Math.min(1, (fa - 0.44) / 0.56));
+    const v = (a, b) => a + (b - a) * volta;
+    return {
+      angR: v(fim.angR, R), angL: v(fim.angL, -R), phi: v(fim.phi, phiRest),
+      flex: v(fim.flex, 0.04), corpo: v(fim.corpo, 0), crouch: v(fim.crouch, 0)
     };
   }
 
@@ -773,27 +821,27 @@ export class CharacterRenderer {
   // Volta: a arma retorna com leve excesso e assenta.
   _angulosGolpe(fa, phiRest = 0.35) {
     const repouso = 0.42;
-    const phi0 = phiRest - 1.05;
-    if (fa < 0.22) {
-      const k = 1 - Math.pow(1 - fa / 0.22, 3);
+    const phi0 = phiRest - 1.15;
+    if (fa < 0.30) {
+      const k = 1 - Math.pow(1 - fa / 0.30, 2.6);
       return {
-        angR: repouso + 1.55 * k, angL: -0.55 - 0.85 * k, phi: phiRest - 1.05 * k,
-        flex: 0.28 * k, corpo: -0.11 * k, crouch: 6 * k
+        angR: repouso + 1.75 * k, angL: -0.55 - 0.95 * k, phi: phiRest - 1.15 * k,
+        flex: 0.34 * k, corpo: -0.15 * k, crouch: 8 * k
       };
     }
-    if (fa < 0.62) {
-      const k = Math.pow((fa - 0.22) / 0.4, 1.7);
+    if (fa < 0.64) {
+      const k = Math.pow((fa - 0.30) / 0.34, 1.8);
       return {
-        angR: repouso + 1.55 - 2.0 * k, angL: -1.4 + 0.85 * k, phi: phi0 + (2.0 - phi0) * k,
-        flex: 0.28 - 0.34 * k, corpo: -0.11 + 0.27 * k, crouch: 6 - 10 * k
+        angR: repouso + 1.75 - 2.25 * k, angL: -1.5 + 0.95 * k, phi: phi0 + (2.15 - phi0) * k,
+        flex: 0.34 - 0.42 * k, corpo: -0.15 + 0.33 * k, crouch: 8 - 13 * k
       };
     }
-    const k = Math.min(1, (fa - 0.62) / 0.38);
+    const k = Math.min(1, (fa - 0.64) / 0.36);
     const volta = easeOutBack(k);
     const sobra = Math.sin(k * Math.PI);
     return {
-      angR: repouso - 0.45 * (1 - volta), angL: -0.55 + 0.13 * volta, phi: 2.0 + (phiRest - 2.0) * volta,
-      flex: 0.06 * sobra, corpo: 0.16 * Math.max(0, 1 - volta), crouch: 0
+      angR: repouso - 0.45 * (1 - volta), angL: -0.55 + 0.13 * volta, phi: 2.15 + (phiRest - 2.15) * volta,
+      flex: 0.06 * sobra, corpo: 0.18 * Math.max(0, 1 - volta), crouch: 0
     };
   }
 
@@ -831,10 +879,10 @@ export class CharacterRenderer {
     if (tipo === 'arco' || tipo === 'besta' || tipo === 'cajado' || tipo === 'grimorio' || tipo === 'punhos' || tipo === 'escudo') return;
     const fa = Math.max(0, Math.min(1, opts.ataqueFase !== undefined ? opts.ataqueFase : 1 - atk / 0.5));
     const especial = opts.especial > 0;
-    const inicio = especial ? 0.68 : 0.22;
+    const inicio = especial ? 0.68 : 0.30;
     if (fa <= inicio) return;
     const phiRest = this._phiRepouso(tipo);
-    const FIM = especial ? 0.94 : 0.62;
+    const FIM = especial ? 0.94 : 0.64;
     const teto = Math.min(fa, FIM);
     const comp = {
       espada: 96, katana: 96, espadasCurvas: 96, amaldicoada: 100, adagas: 46,
@@ -1323,11 +1371,13 @@ export class CharacterRenderer {
     } else {
       // corpo inteiro acompanha o movimento: inclina no golpe/dano, agacha e balança o peso
       const peso = Math.sin(t * 1.25 + seed) * 1.8 * s;
+      const dirOlhar = opts.dir === -1 ? -1 : 1;
       ctx.rotate(tilt + balanco + (pose ? pose.corpo : 0));
-      ctx.translate(peso, respira + (pose ? pose.crouch * s : 0));
+      ctx.translate(peso * dirOlhar, respira + (pose ? pose.crouch * s : 0));
       // respiração: o tronco estica e afina de leve (mais forte com pouca vida)
       const squash = 0.006 + fadiga * 0.007;
-      ctx.scale(s * (1 - respiro * squash), s * (1 + respiro * squash * 2));
+      // espelha o lutador para ele sempre encarar e atacar o oponente
+      ctx.scale(dirOlhar * s * (1 - respiro * squash), s * (1 + respiro * squash * 2));
     }
 
     // espessura 2.5D: cópia escura atrás, deslocada

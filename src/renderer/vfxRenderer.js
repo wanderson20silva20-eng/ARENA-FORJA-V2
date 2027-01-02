@@ -101,6 +101,20 @@ export class VfxRenderer {
     }
   }
 
+  // Poeira levantada dos pés ao arrancar, frear ou cair.
+  poeira(x, y, dir = 0, qtd = 6) {
+    for (let i = 0; i < qtd; i += 1) {
+      this._particula({
+        x: x + (Math.random() - 0.5) * 18, y: y - Math.random() * 8,
+        vx: dir * (20 + Math.random() * 60) + (Math.random() - 0.5) * 30,
+        vy: -8 - Math.random() * 30,
+        cor: Math.random() < 0.5 ? '#cbb79c' : '#a8957c',
+        r: 4 + Math.random() * 6, dur: 0.4 + Math.random() * 0.3,
+        grav: -18, poeira: true
+      });
+    }
+  }
+
   corte(x, y, angulo = 0, cor = '#ffe9a8', escala = 1) {
     this._add({ tipo: 'corte', dur: 0.26, x, y, angulo, cor, escala });
   }
@@ -241,6 +255,15 @@ export class VfxRenderer {
     this.particulas.forEach((pa) => {
       const f = pa.t / pa.dur;
       const alfa = 1 - f;
+      if (pa.poeira) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = hexA(pa.cor, 0.38 * alfa);
+        ctx.beginPath();
+        ctx.arc(pa.x, pa.y, pa.r * (1 + f * 1.3), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        return;
+      }
       if (pa.petala) {
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = hexA(pa.cor, Math.min(1, alfa * 1.4));

@@ -12,8 +12,8 @@ import { Combate } from './core/combat.js';
 import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js?v=17';
-import { CharacterRenderer } from './renderer/characterRenderer.js?v=17';
-import { VfxRenderer } from './renderer/vfxRenderer.js?v=17';
+import { CharacterRenderer } from './renderer/characterRenderer.js?v=21';
+import { VfxRenderer } from './renderer/vfxRenderer.js?v=21';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';
 import { ControlsPanel } from './ui/controlsPanel.js';
@@ -321,7 +321,7 @@ function aoEventoCombate(ev) {
         jogo.projeteis.push({
           side: ev.side, alvo: ev.alvo, armaTipo: ev.armaTipo || f.arma.tipo, cor: corPoder(f), dir,
           x: atacante.x + dir * Math.max(16, h * 0.16), y: atacante.y - h * 0.52,
-          t: 0, dur: 0.3
+          t: 0, dur: 0.3, atraso: 0.14
         });
         audio.corte();
       } else {
@@ -333,6 +333,7 @@ function aoEventoCombate(ev) {
         const dist = Math.max(18, gap - encosto);
         atacante.lungeAlvo = 0;
         atacante.dash = { dir, dist, t: 0, dur: 0.3, retorno: 0.38, volta: false };
+        vfx.poeira(atacante.x + atacante.lunge, atacante.y + 2, dir, 5);
         audio.corte();
       }
       break;
@@ -350,6 +351,7 @@ function aoEventoCombate(ev) {
       alvo.tiltAlvo = -dir * 0.12;
       alvo.esquiva = 0.5; // pose de esquiva (agacha e protege a guarda)
       alvo.hitDir = dir;
+      vfx.poeira(alvo.x + (alvo.lunge || 0), alvo.y + 2, -dir, 5);
       vfx.numero(alvo.x + (alvo.lunge || 0), alvo.y - alturaDoLado(ev.alvo) - 16, 'Esquiva!', '#baf2ff', 26);
       hud.atualizarEstado(estadoCombate());
       break;
@@ -435,6 +437,7 @@ function visualGolpe(ev) {
     atacante.dash.volta = true;
     atacante.dash.t = 0;
     atacante.lungeAlvo = 0;
+    vfx.poeira(atacante.x + atacante.lunge, atacante.y + 2, dir, 6);
   } else if (!distancia) {
     atacante.lungeAlvo = dir * 18;
   }
@@ -631,6 +634,11 @@ function atualizarAtores(dt) {
     a.flash = Math.max(0, a.flash - dt * 5.5);
     a.silhouette += (a.silhouetteAlvo - a.silhouette) * Math.min(1, dt * 5);
     if (jogo.fase !== 'VITORIA') a.jump += (0 - a.jump) * Math.min(1, dt * 8);
+    // Durante a luta, cada lutador olha e ataca para o lado do oponente.
+    if (jogo.fase === 'BATALHA' || jogo.fase === 'INTRO_VS') {
+      const outro = jogo.atores[side === 'campeao' ? 'desafiante' : 'campeao'];
+      if (outro) a.dir = outro.x >= a.x ? 1 : -1;
+    }
   });
 }
 
@@ -730,6 +738,7 @@ function renderizar() {
       fadiga,
       andando: !!a.dash,
       andandoDir: a.dash ? a.dash.dir : 0,
+      dir: a.dir || 1,
       corOlhar: corPoder(f),
       // o perdedor cai para dentro da arena, ficando visível na câmera de vitória
       deadRot: morta ? (side === 'campeao' ? 1.4 : -1.4) : 1.4
@@ -751,7 +760,9 @@ function desenharProjetil(ctx, p) {
   const alvo = jogo.atores[p.alvo];
   if (!alvo) return;
   const hAlvo = alturaDoLado(p.alvo);
-  const prog = Math.min(1, p.t / p.dur);
+  const atraso = p.atraso || 0;
+  if (p.t < atraso) return;
+  const prog = Math.min(1, (p.t - atraso) / Math.max(0.01, p.dur - atraso));
   const dx = alvo.x + (alvo.lunge || 0) - p.dir * 6;
   const dy = alvo.y - hAlvo * 0.52;
   const arco = (p.armaTipo === 'arco' || p.armaTipo === 'besta') ? Math.sin(prog * Math.PI) * 12 : 3;
