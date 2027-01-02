@@ -5,7 +5,7 @@ const CHAVE_CONFIG = 'arena_forja_v2_config';
 const CHAVE_HISTORICO = 'arena_forja_v2_historico';
 
 export const estado = {
-  config: { sfx: true, voz: true, limpo: false },
+  config: { sfx: true, voz: true, limpo: false, vozNome: '' },
   ranking: {},
   historico: []
 };
@@ -29,7 +29,7 @@ function gravarJSON(chave, valor) {
 }
 
 export function carregarEstado() {
-  estado.config = Object.assign({ sfx: true, voz: true, limpo: false }, lerJSON(CHAVE_CONFIG, {}));
+  estado.config = Object.assign({ sfx: true, voz: true, limpo: false, vozNome: '' }, lerJSON(CHAVE_CONFIG, {}));
   estado.ranking = lerJSON(CHAVE_RANKING, {});
   estado.historico = lerJSON(CHAVE_HISTORICO, []);
   if (typeof estado.ranking !== 'object' || estado.ranking === null) estado.ranking = {};

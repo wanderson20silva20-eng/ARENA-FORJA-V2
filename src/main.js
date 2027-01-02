@@ -897,6 +897,24 @@ function limparRanking() {
   hud.narrar('🧹 Ranking apagado!', 1800);
 }
 
+function atualizarVozes() {
+  audio.definirVoz(estado.config.vozNome || '');
+  controles.definirVozes(audio.listarVozes(), estado.config.vozNome || '');
+}
+
+function escolherVoz(id) {
+  estado.config.vozNome = id || '';
+  salvarConfig();
+  audio.definirVoz(estado.config.vozNome);
+  controles.definirVozes(audio.listarVozes(), estado.config.vozNome);
+  audio.testarVoz();
+}
+
+function testarVoz() {
+  audio.definirVoz(estado.config.vozNome || '');
+  audio.testarVoz();
+}
+
 function alternarConfig(chave) {
   estado.config[chave] = !estado.config[chave];
   salvarConfig();
@@ -941,6 +959,8 @@ const controles = new ControlsPanel({
   resetarRanking: limparRanking,
   reiniciarTorneio,
   alternarConfig,
+  escolherVoz,
+  testarVoz,
   alternarLimpo,
   alternarPonte
 });
@@ -990,6 +1010,10 @@ async function iniciar() {
   carregarEstado();
   audio.sfxOn = !!estado.config.sfx;
   audio.vozOn = !!estado.config.voz;
+  atualizarVozes();
+  if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', atualizarVozes);
+  }
 
   hud.iniciar(chars);
   hud.vincularFila(fila);

@@ -22,6 +22,8 @@ export class ControlsPanel {
       btnResetTorneio: document.getElementById('btnResetTorneio'),
       chkSfx: document.getElementById('chkSfx'),
       chkVoz: document.getElementById('chkVoz'),
+      selVoz: document.getElementById('selVoz'),
+      btnTestarVoz: document.getElementById('btnTestarVoz'),
       btnLimpo: document.getElementById('btnModoLimpo'),
       btnPonte: document.getElementById('btnPonte'),
       statusPonte: document.getElementById('statusPonte'),
@@ -70,6 +72,10 @@ export class ControlsPanel {
     });
     on(this.el.chkSfx, () => this.acoes.alternarConfig('sfx'));
     on(this.el.chkVoz, () => this.acoes.alternarConfig('voz'));
+    if (this.el.selVoz) {
+      this.el.selVoz.addEventListener('change', () => this.acoes.escolherVoz(this.el.selVoz.value));
+    }
+    on(this.el.btnTestarVoz, () => this.acoes.testarVoz());
     on(this.el.btnLimpo, () => this.acoes.alternarLimpo());
     on(this.el.btnPonte, () => this.acoes.alternarPonte());
     if (this.el.nome) {
@@ -108,6 +114,23 @@ export class ControlsPanel {
   sincronizar(config) {
     if (this.el.chkSfx) this.el.chkSfx.checked = !!config.sfx;
     if (this.el.chkVoz) this.el.chkVoz.checked = !!config.voz;
+  }
+
+  // lista: [{ id, nome, lang }] na ordem de preferência; atual: id salvo ('' = automática).
+  definirVozes(lista, atual) {
+    const sel = this.el.selVoz;
+    if (!sel) return;
+    const vozes = lista || [];
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    const adicionar = (valor, texto) => {
+      const op = document.createElement('option');
+      op.value = valor;
+      op.textContent = texto;
+      sel.appendChild(op);
+    };
+    adicionar('', vozes.length ? 'Automática (melhor disponível)' : 'Nenhuma voz encontrada neste navegador');
+    vozes.forEach((v) => adicionar(v.id, `${v.nome} (${v.lang})`));
+    sel.value = vozes.some((v) => v.id === atual) ? atual : '';
   }
 
   definirLimpo(limpo) {

@@ -10,6 +10,7 @@ class MotorAudio {
     this.ultimaFala = 0;
     this.voz = null;
     this.vozCarregada = false;
+    this.vozEscolhida = ''; // voiceURI salvo nas configurações do streamer ('' = automática)
     this.protegida = false; // fala da Forja em andamento: nunca é cancelada por outra fala
   }
 
@@ -141,14 +142,70 @@ class MotorAudio {
     [988, 1175, 1568].forEach((f, i) => this._tom({ freq: f, tipo: 'sine', dur: 0.22, vol: 0.12, delay: i * 0.07 }));
   }
 
+  // Nomes de vozes conhecidas: locutores (masculinas) e vozes neurais recebem pontos extras.
+  _pontuarVoz(v) {
+    const id = `${v.name || ''} ${v.voiceURI || ''}`;
+    let pontos = 0;
+    if (/^pt[-_]BR/i.test(v.lang || '')) pontos += 40;
+    else if (/^pt/i.test(v.lang || '')) pontos += 10;
+    if (/natural|neural|online|wavenet|studio|premium|enhanced/i.test(id)) pontos += 30;
+    if (/daniel|antonio|antônio|ricardo|fernando|felipe|duarte|joaquim|júlio|julio|male|masculin|homem/i.test(id)) pontos += 20;
+    if (/maria|francisca|luciana|fernanda|camila|helena|joana|google|espeak|compact/i.test(id)) pontos -= 15;
+    if (v.default) pontos += 2;
+    return pontos;
+  }
+
+  // Todas as vozes do navegador, com as de pt-BR primeiro e as melhores primeiro.
+  listarVozes() {
+    try {
+      if (!('speechSynthesis' in window)) return [];
+      const vozes = Array.from(window.speechSynthesis.getVoices() || []);
+      const pt = vozes.filter((v) => /^pt/i.test(v.lang || ''));
+      const outras = vozes.filter((v) => !/^pt/i.test(v.lang || ''));
+      const ordenar = (lista) => lista
+        .map((v) => ({ v, p: this._pontuarVoz(v) }))
+        .sort((a, b) => b.p - a.p || String(a.v.name).localeCompare(String(b.v.name)))
+        .map((x) => x.v);
+      return ordenar(pt).concat(ordenar(outras)).map((v) => ({
+        id: v.voiceURI || v.name,
+        nome: v.name,
+        lang: v.lang
+      }));
+    } catch (e) { return []; }
+  }
+
   _carregarVoz() {
     if (this.vozCarregada) return;
     this.vozCarregada = true;
     try {
       if (!('speechSynthesis' in window)) return;
-      const vozes = window.speechSynthesis.getVoices();
-      this.voz = vozes.find((v) => /^pt[-_]BR/i.test(v.lang)) || vozes.find((v) => /^pt/i.test(v.lang)) || null;
+      const vozes = Array.from(window.speechSynthesis.getVoices() || []);
+      if (!vozes.length) { this.vozCarregada = false; return; } // tenta de novo depois
+      // 1) Voz escolhida pelo streamer nas configurações.
+      if (this.vozEscolhida) {
+        const achada = vozes.find((v) => (v.voiceURI || v.name) === this.vozEscolhida || v.name === this.vozEscolhida);
+        if (achada) { this.voz = achada; return; }
+      }
+      // 2) Automática: melhor voz em português pela pontuação (locutor/neural primeiro).
+      const pt = vozes.filter((v) => /^pt/i.test(v.lang || ''));
+      if (!pt.length) { this.voz = null; return; }
+      pt.sort((a, b) => this._pontuarVoz(b) - this._pontuarVoz(a));
+      this.voz = pt[0];
     } catch (e) { this.voz = null; }
+  }
+
+  // Guarda a escolha do streamer e recarrega a voz. '' volta para a automática.
+  definirVoz(id) {
+    this.vozEscolhida = String(id || '');
+    this.vozCarregada = false;
+    this._carregarVoz();
+  }
+
+  // Fala curta para o streamer ouvir a voz escolhida.
+  testarVoz() {
+    this.pararFala();
+    this.ultimaFala = 0;
+    return this.falar('Olha a fila! Diga FILA ou LUTAR que o martelo cuida do resto.', { forcarTeste: true });
   }
 
   // fala(texto, { aoTerminar, timeoutMs, protegida }) -> Promise<boolean>
@@ -182,12 +239,20 @@ class MotorAudio {
       if (!protegida && agora - this.ultimaFala < 900) { terminar(false); return promessa; }
       this.ultimaFala = agora;
       this._carregarVoz();
-      const textoStr = String(texto);
+      // Limpa o texto para soar mais natural: sem @, sem _ e sem exclamações repetidas.
+      const textoStr = String(texto)
+        .replace(/@/g, '')
+        .replace(/_/g, ' ')
+        .replace(/!{2,}/g, '!')
+        .replace(/\s+/g, ' ')
+        .trim();
       const u = new window.SpeechSynthesisUtterance(textoStr);
       u.lang = 'pt-BR';
-      u.rate = 1.12;
-      u.pitch = 0.92;
-      u.volume = 0.9;
+      // Voz neural: mantém o tom original. Voz comum: um pouco mais grave e mais lenta, menos robótica.
+      const neural = !!(this.voz && /natural|neural|online|wavenet|studio|premium|enhanced/i.test(this.voz.name || ''));
+      u.rate = neural ? 1.0 : 0.96;
+      u.pitch = neural ? 1.0 : 0.85;
+      u.volume = 1.0;
       if (this.voz) u.voice = this.voz;
       // Piso de duração: no Android/Chrome o motor demora para começar e o onend
       // às vezes dispara antes do fim real. Só liberamos a próxima fala depois do piso.
