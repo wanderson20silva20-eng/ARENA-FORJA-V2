@@ -12,7 +12,7 @@ import { Combate } from './core/combat.js';
 import { Fila, corAvatar } from './core/queue.js';
 import { audio } from './core/audio.js';
 import { ArenaRenderer } from './renderer/arenaRenderer.js';
-import { CharacterRenderer } from './renderer/characterRenderer.js?v=15';
+import { CharacterRenderer } from './renderer/characterRenderer.js?v=16';
 import { VfxRenderer } from './renderer/vfxRenderer.js';
 import { HudController } from './ui/hudController.js';
 import { ForgeController } from './ui/forgeController.js';

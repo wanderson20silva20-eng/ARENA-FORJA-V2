@@ -1,6 +1,6 @@
 import { RACAS, TAMANHOS, ESTILOS, PODERES, ARMAS, ARMADURAS, GOLPES } from './data/catalog.js';
 import { criarPersonagem } from './core/forge.js';
-import { CharacterRenderer } from './renderer/characterRenderer.js?v=13';
+import { CharacterRenderer } from './renderer/characterRenderer.js?v=16';
 
 const cr = new CharacterRenderer();
 const canvas = document.getElementById('preview');

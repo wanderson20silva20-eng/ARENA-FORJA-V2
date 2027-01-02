@@ -650,11 +650,12 @@ export class CharacterRenderer {
 
     // ----- braços -----
     const repouso = 0.42;
+    const phiRest = this._phiRepouso(cfg.armaTipo);
     let angR = repouso + resp * 0.04 - passo * 0.35;
     let angL = -repouso - resp * 0.04 + passo * 0.35;
-    let phi = 0.35;
+    let phi = phiRest;
     if (atk > 0) {
-      const g = this._angulosGolpe(fa);
+      const g = this._angulosGolpe(fa, phiRest);
       angR = g.angR;
       phi = g.phi;
       angL = -repouso - 0.3;
@@ -686,6 +687,8 @@ export class CharacterRenderer {
       if (naEsquerda) {
         c.save();
         c.translate(maoL.x, maoL.y);
+        // besta aponta para fora do corpo (para a esquerda), não atravessa o peito
+        if (tipo === 'besta') c.scale(-1, 1);
         this._arma(c, cfg, 0);
         c.restore();
         if (dupla) {
@@ -714,42 +717,53 @@ export class CharacterRenderer {
     }
   }
 
+  // Inclinação da arma em repouso: armas pesadas ou compridas ficam mais afastadas da cabeça.
+  _phiRepouso(tipo) {
+    return {
+      machado: 0.62, machadoDuplo: 0.62, martelo: 0.58, foice: 0.5,
+      lanca: 0.4, tridente: 0.4, cajado: 0.5, correntes: 0.45, sinos: 0.45, chicote: 0.45
+    }[tipo] || 0.35;
+  }
+
   // Ângulos do braço direito e da arma nas fases do golpe (0 a 1).
-  _angulosGolpe(fa) {
+  // O preparo sobe a arma à direita (sem cruzar a cabeça); o corte desce à frente.
+  _angulosGolpe(fa, phiRest = 0.35) {
     const repouso = 0.42;
+    const phi0 = phiRest - 1.0;
     if (fa < 0.22) {
       const k = fa / 0.22;
-      return { angR: repouso + 1.9 * k, phi: 0.35 - 1.5 * k };
+      return { angR: repouso + 1.5 * k, phi: phiRest - 1.0 * k };
     }
     if (fa < 0.62) {
       const k = (fa - 0.22) / 0.4;
-      return { angR: repouso + 1.9 - 1.9 * k, phi: -1.15 + 3.15 * k };
+      return { angR: repouso + 1.5 - 1.5 * k, phi: phi0 + (2.0 - phi0) * k };
     }
     const k = (fa - 0.62) / 0.38;
-    return { angR: repouso, phi: 2.0 - 1.65 * k };
+    return { angR: repouso, phi: 2.0 + (phiRest - 2.0) * k };
   }
 
-  // Rastro luminoso da arma durante o golpe (só armas de corpo a corpo).
+  // Rastro luminoso da arma durante o golpe (só armas de corpo a corpo na mão direita).
   _rastroGolpe(c, cfg, opts) {
     const atk = opts.ataque || 0;
     if (atk <= 0) return;
     const tipo = cfg.armaTipo;
-    if (tipo === 'arco' || tipo === 'besta' || tipo === 'cajado' || tipo === 'grimorio' || tipo === 'punhos') return;
+    if (tipo === 'arco' || tipo === 'besta' || tipo === 'cajado' || tipo === 'grimorio' || tipo === 'punhos' || tipo === 'escudo') return;
     const fa = Math.max(0, Math.min(1, opts.ataqueFase !== undefined ? opts.ataqueFase : 1 - atk / 0.5));
     if (fa <= 0.22) return;
+    const phiRest = this._phiRepouso(tipo);
     const FIM = 0.62;
     const teto = Math.min(fa, FIM);
     const comp = {
       espada: 96, katana: 96, espadasCurvas: 96, amaldicoada: 100, adagas: 46,
       machado: 62, machadoDuplo: 62, martelo: 80, lanca: 120, tridente: 120, foice: 84,
-      chicote: 80, correntes: 56, garras: 40, leques: 56, sinos: 40, escudo: 40
+      chicote: 80, correntes: 56, garras: 40, leques: 56, sinos: 40
     }[tipo] || 80;
     const esc = cfg.corpoEsc;
     const n = 8;
     const pts = [];
     for (let i = 0; i <= n; i += 1) {
       const f = 0.22 + (teto - 0.22) * (i / n);
-      const g = this._angulosGolpe(f);
+      const g = this._angulosGolpe(f, phiRest);
       const a2 = g.angR + 0.22;
       const hx = 30 * esc + Math.sin(g.angR) * 24 + Math.sin(a2) * 26;
       const hy = OMBRO_Y + Math.cos(g.angR) * 24 + Math.cos(a2) * 26;
